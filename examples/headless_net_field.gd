@@ -157,8 +157,12 @@ func _test_throw_replicates() -> void:
 	throw_command.reach = 600.0
 	throw_command.set_button(GS2DCommand.BUTTON_ACTION, true)
 
-	# Inputs are stamped ahead of the server, so the press lands a couple of ticks later.
-	_steps(INPUT_LEAD + 2, throw_command)
+	# Inputs are stamped ahead by the clock's margin plus its arrival jitter (gs-net), so step until
+	# the server throws, within a bound; the client must see the pepper in that same step.
+	var waited := 0
+	while _server_world.projectiles().is_empty() and waited < INPUT_LEAD + 8:
+		_step(throw_command)
+		waited += 1
 
 	_check(
 		_client_world.projectiles().size() == 1,
