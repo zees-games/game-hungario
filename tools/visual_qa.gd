@@ -1,20 +1,8 @@
 extends GSGameVisualQaCapture
 
-## Hungario's visual QA capture (the loop is gs-game's docs/visual-qa.md). Hungario is a 2D game, so the three views are
-## three 2D cameras over the real renderer, not a person with a first-person camera and two outside ones. Every frame of
-## every clip is saved at --fps in three views (the file prefixes are the harness's):
-##   f  the player's own view: the game's real camera (HungryCamera, zoom following the monster's size), the window.
-##   t  a teammate's view: the same world a few times wider, so the subject reads as it does on a crowded screen.
-##   o  a rival's close look: the subject large and centred, to judge the rider's art, outline, tint and any trail or hat.
-## Two kinds of item:
-##   rider_<look>   a monster wearing one of the avatar looks (the guest riders, and two dressed in every slot), through the
-##                  real HungryRenderer and HungryRider: idle, move (the monster steering a circle), grow (fed to a big
-##                  monster, the rider resizing), split (a burst into pieces).
-##   hunter_<kind>  one NPC hunter as the renderer draws it, idle and rolling about, beside a big rival monster so the
-##                  prey and threat rings are checked too.
-## A hazard has no animation of its own and is drawn by the same renderer; tools/screenshot_map.sh covers it.
-## There is no skeleton in a 2D game: the T-pose, foot slide and floor rows report as skipped, and the verdict is the eye's.
-## Renders, so it runs on a GPU box or under xvfb, never in the headless suites.
+## Hungario's visual QA capture (gs-game's docs/visual-qa.md): three 2D cameras over the real renderer.
+## Items rider_<look> and hunter_<kind>; no skeleton, so the T-pose, foot slide and floor rows are skipped.
+## Renders, so it runs on a GPU box or under xvfb, never in headless suites. Views: docs/comment-notes.md.
 
 const HungryCamera := preload("../game/client/hungry_camera.gd")
 const HungryContent := preload("../game/hungry_content.gd")

@@ -3,19 +3,8 @@ extends GS2DGrid
 const HungryField := preload("hungry_field.gd")
 
 ## The world's [GS2DGrid], with gs-sim's `GSSimGrid2D` kept beside it for the bots.
-##
-## [b]Only built where the library has the `grid2d` module[/b] ([method HungryWorld._build_arena]);
-## everywhere else the world keeps a plain [GS2DGrid] and nothing here runs. The native copy
-## itself is made the first time a bot asks ([method native]), from the cells as they stand,
-## so a client or a world without bots never pays for it. From then on every [method place],
-## [method remove] and [method clear] goes to both, each id with what eating it is worth
-## ([member worth_of]), and [method HungryBot.look_for] asks the native copy for its whole
-## neighbour loop in one call.
-##
-## The native lists are the script's lists, in the script's order (`adopt` copies them; a
-## place or a removal does the same swap-and-pop), so the answer is the script's to the bit:
-## `headless_native_forage` holds the two together, and [member HungryBot.forage_verify]
-## re-runs the script beside every live ask.
+## Built only where the library has `grid2d`, on a bot's first ask; its answers are the script's to the bit.
+## Why and how: docs/comment-notes.md.
 
 ## What a bot scores an item drop at: worth no mass, but a detour (see [method HungryBot.look_script]).
 const PICKUP_WORTH := 220.0

@@ -5,14 +5,9 @@ const HungryGrid := preload("../game/hungry_grid.gd")
 const HungryPreset := preload("../game/hungry_preset.gd")
 const HungryWorld := preload("../game/hungry_world.gd")
 
-## What a bot sees ([method HungryBot.look_for]) is asked of gs-sim's `GSSimGrid2D` when the library is there, and it
-## must answer as the script does: on every preset, mid-round with bots playing, every monster's head and seeded origins
-## and sights give the same threat, prey, enemy and snack to the bit, and the native grid holds the same ids in the same
-## query order; a world with [member HungryBot.native_forage] off steers its bots identically tick for tick; and a bot
-## round with [member HungryBot.forage_verify] on re-runs the script beside every live ask with no difference. Where the
-## library also judges ([member HungryGrid.judges], `forage_judged`), every ask is held to the native forage with the
-## script's judge as well ([member HungryBot.native_judge] off).
+## [method HungryBot.look_for] asked of gs-sim's `GSSimGrid2D` answers as the script does, to the bit, native on or off.
 ## With no library the native half is skipped; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
+## What is compared: docs/comment-notes.md.
 
 const PRESETS := [&"classic", &"frenzy", &"gauntlet", &"warrens", &"reef", &"shallows", &"famine", &"feast"]
 const SECTIONS := 5

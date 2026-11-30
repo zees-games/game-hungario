@@ -314,10 +314,8 @@ static func game_id_of(preset_id: StringName) -> StringName:
 const MODULE_PATH := "game/hungry_module.gd"
 
 ## The modes, so `changegame` and a vote have something to change to.
-## Both ship inside the build, so [member GSGameDescriptor.manifest_url] is empty; a game whose
-## content lives on a CDN sets it instead.
-##
-## [b]Delivered, the modes carry a content key.[/b] Mounted at [code]res://gs_cloud/<id>/<version>/[/code] the rebased scene paths are absolute, which [method GSGameDescriptor.needs_delivered_content] reads as "bundled": the vote could pick a mode and send no content sync, and a web shell that ships no games fails ("sent no content"). So when [param here] is a mount, each mode gets the pack's content id and version and a scene relative to the mount, as its own [code]game.yml[/code] says. Built in, nothing changes. [param here] is a parameter so a suite can test the mounted case.
+## [b]Delivered, the modes carry a content key[/b] and a scene relative to the mount ([param here]).
+## Why (a vote that sent no content sync): docs/comment-notes.md.
 static func game_descriptors(here: String = "") -> Array[GSGameDescriptor]:
 	var out: Array[GSGameDescriptor] = []
 	var mount := _mount_of(here if here != "" else HungryPaths.root())
