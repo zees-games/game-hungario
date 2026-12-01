@@ -347,7 +347,6 @@ func _build_presentation() -> void:
 		presentation.ambient.follow_settings(presentation.settings, ambient_rules)
 		if world != null and world.preset != null:
 			presentation.on_map(world.preset.id)
-
 	if settings == null:
 		settings = presentation.config
 
@@ -363,6 +362,7 @@ func _add_workbench() -> void:
 		wb.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))
 	for id in HungryModes.IDS:
 		wb.add_set(HungryModes.binders[id].profile_set(), "Mode: %s" % id)
+	preload("../hungry_map_edit.gd").setup(self, wb, world, func() -> Camera2D: return camera)
 	add_child(wb)
 	var rt := GSProfileRuntime.new()
 	var started := wb.start(rt)
