@@ -215,13 +215,13 @@ func planted_count() -> int:
 func alive_ids() -> Array[int]:
 	var out: Array[int] = []
 
-	for index in food.alive_indices():
+	for index in food.alive_indices_view():
 		out.append(FOOD_ID_BASE + index)
 
-	for index in fruit.alive_indices():
+	for index in fruit.alive_indices_view():
 		out.append(FRUIT_ID_BASE + index)
 
-	for index in items.alive_indices():
+	for index in items.alive_indices_view():
 		out.append(ITEM_ID_BASE + index)
 
 	var planted_indices := _planted.keys()

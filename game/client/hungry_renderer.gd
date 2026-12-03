@@ -472,7 +472,8 @@ func _draw_clouds(view: Rect2, anchor: Vector2, bounds: Rect2) -> void:
 				(float(cy) + _cloud_unit(h, 2)) * CLOUD_CELL
 			) + offset
 			var size := CLOUD_CELL * (0.12 + _cloud_unit(h, 3) * 0.10)
-			if not bounds.grow(-size * 2.2).has_point(at):
+			var pad := size * 2.2
+			if at.x < bounds.position.x + pad or at.x > bounds.end.x - pad or at.y < bounds.position.y + pad or at.y > bounds.end.y - pad:
 				continue
 			for i in 4:
 				var puff := Vector2((float(i) - 1.5) * size * 0.7, (absf(float(i) - 1.5) - 0.75) * size * 0.25)
@@ -501,45 +502,41 @@ func _draw_wall(bounds: Rect2) -> void:
 
 
 func _draw_field(view: Rect2) -> void:
+	var field := world.field
 	for grid_id in world.arena.grid.query_rect(view):
 		if grid_id < HungryField.PIECE_ID_LIMIT:
 			continue
 
-		var at := world.field.position_of(grid_id)
-		var radius := world.field.radius_of(grid_id)
+		var at := field.position_of(grid_id)
+		var kind_id := HungryField.kind_of(grid_id)
+		# Food is nearly every slot: one hash gives the tier, the tier gives the radius.
+		if kind_id == HungryField.Kind.FOOD:
+			var tier := field.tier_of(grid_id)
+			var crumb := HungryContent.FOOD_TIER_RADIUS[tier]
+			var food := food_colours[tier]
+			# A halo on the top two tiers ONLY: a glow on every crumb is a thousand extra circles.
+			if tier >= 2:
+				draw_circle(at, crumb * 2.1, Color(food.r, food.g, food.b, 0.13))
 
-		match HungryField.kind_of(grid_id):
-			HungryField.Kind.FOOD:
-				var tier := world.field.tier_of(grid_id)
-				var food := food_colours[tier]
+			draw_circle(at, crumb, food)
+			continue
+		var radius := field.radius_of(grid_id)
 
-				# A halo on the top two tiers ONLY. Every crumb glowing is a thousand extra
-				# circles a frame and a screen with no contrast left in it; the pieces worth
-				# crossing the arena for are the ones that should carry light.
-				if tier >= 2:
-					draw_circle(at, radius * 2.1, Color(food.r, food.g, food.b, 0.13))
-
-				draw_circle(at, radius, food)
-
+		match kind_id:
 			HungryField.Kind.PLANTED:
 				draw_circle(at, radius, planted_colour)
-
 			HungryField.Kind.FRUIT:
-				var kind := int(world.field.fruit_kind_of(grid_id))
+				var kind := int(field.fruit_kind_of(grid_id))
 				var colour := HungryContent.FRUIT_COLOURS[kind]
 				draw_circle(at, radius * 2.6, Color(colour.r, colour.g, colour.b, 0.16))
 				draw_circle(at, radius, colour)
 				# A ring, so a fruit is never mistaken for a large piece of food. Being
 				# able to tell them apart at a glance is the whole value of a rare thing.
 				draw_arc(at, radius + 5.0, 0.0, TAU, 24, colour, 2.0)
-
 			HungryField.Kind.ITEM:
-				var item := world.field.item_id_of(grid_id)
+				var item := field.item_id_of(grid_id)
 				var tint := HungryContent.item_colour(item)
-				draw_rect(
-					Rect2(at - Vector2(radius, radius) * 0.7, Vector2(radius, radius) * 1.4),
-					tint
-				)
+				draw_rect(Rect2(at - Vector2(radius, radius) * 0.7, Vector2(radius, radius) * 1.4), tint)
 				draw_arc(at, radius, 0.0, TAU, 20, tint.lightened(0.3), 2.0)
 
 

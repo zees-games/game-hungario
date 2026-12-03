@@ -3,9 +3,9 @@ extends GSHud
 
 const HungryBeacon := preload("hungry_beacon.gd")
 const HungryBindings := preload("hungry_bindings.gd")
+const HungryField := preload("../hungry_field.gd")
 const HungryContent := preload("../hungry_content.gd")
 const HungryEvents := preload("../net/hungry_events.gd")
-const HungryField := preload("../hungry_field.gd")
 const HungryMonster := preload("../hungry_monster.gd")
 const HungryNetBridge := preload("../net/hungry_net_bridge.gd")
 const HungryTouch := preload("hungry_touch.gd")
@@ -119,10 +119,8 @@ class Minimap extends Control:
 
 		# Fruit, and only fruit. There are ten of them in a world of eleven hundred pieces
 		# of food, they are worth going out of your way for, and ten dots is ten dots.
-		for grid_id in world.field.alive_ids():
-			if HungryField.kind_of(grid_id) != HungryField.Kind.FRUIT:
-				continue
-
+		for index in world.field.fruit.alive_indices_view():
+			var grid_id := HungryField.FRUIT_ID_BASE + index
 			var at := world.field.position_of(grid_id)
 			var local := Vector2(
 				(at.x - bounds.position.x) / bounds.size.x,
