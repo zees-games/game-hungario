@@ -27,6 +27,49 @@ Hungario is one of Zee's Games: open source multiplayer games built on the GameS
 </tr>
 </table>
 
+## Download / Getting started
+
+The easiest path will be the bundled build on the [Releases page](https://github.com/zees-games/game-hungario/releases). A bundled build is coming with the next release; until the Releases page lists one, use the developer path below.
+
+1. Install [Godot 4.7](https://godotengine.org/download).
+2. Download the release zip from the Releases page and unzip it.
+3. Open the project in Godot and press play.
+
+### For developers: GameSpice bootstrap
+
+You need [Godot 4.7](https://godotengine.org/download). The game uses many GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones each project and links the addons into it:
+
+```bash
+git clone https://github.com/gamespice-platform/bootstrap.git
+cd gs-bootstrap
+./bootstrap.sh
+cd projects/game-hungario
+./game.sh
+```
+
+On Windows, run `bootstrap.ps1` instead and open the project in Godot.
+
+| Command | What it does |
+| --- | --- |
+| `./game.sh` | Open the launcher. Pass `-- --offline` to play against bots. |
+| `./game.sh online` | Start a local server (Classic) and the browser client, and print the link to open. |
+| `./game.sh online hungry_reef` | The same, in another mode (any id from the mode table). |
+| `./game.sh online down` | Stop them. |
+| `./game.sh server` | Start a local dedicated server only. |
+| `./game.sh test` | Check every script and run every test suite. |
+| `./game.sh help` | List all options. |
+
+`online` and `server` use [gs-server-deploy](https://github.com/gamespice-platform/server-deploy), which bootstrap clones next to this project. Run its `./setup.sh` once first.
+
+## What works today
+
+| Feature | State |
+| --- | --- |
+| 2D grow-by-eating play with food, other players and splitting | works |
+| Offline play against bots and local dedicated server | works |
+| Browser and phone play | works |
+| Headless test suite (`./game.sh test`) | works |
+
 ## How it plays
 
 Your mass is your size, your speed and your score. The bigger you are, the slower you move (twice the mass is about 26% slower). Your avatar rides on top of your monster.
@@ -68,32 +111,6 @@ Mass above 260 slowly decays, so you cannot park in a corner. When you are eaten
 | Esc | Menu: loadout, settings, controls, help and leave |
 
 On a phone, drag to steer. There are buttons for split and throw.
-
-## Getting started
-
-You need [Godot 4.7](https://godotengine.org/download). The game uses many GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones each project and links the addons into it:
-
-```bash
-git clone https://github.com/gamespice-platform/bootstrap.git
-cd gs-bootstrap
-./bootstrap.sh
-cd projects/game-hungario
-./game.sh
-```
-
-On Windows, run `bootstrap.ps1` instead and open the project in Godot.
-
-| Command | What it does |
-| --- | --- |
-| `./game.sh` | Open the launcher. Pass `-- --offline` to play against bots. |
-| `./game.sh online` | Start a local server (Classic) and the browser client, and print the link to open. |
-| `./game.sh online hungry_reef` | The same, in another mode (any id from the mode table). |
-| `./game.sh online down` | Stop them. |
-| `./game.sh server` | Start a local dedicated server only. |
-| `./game.sh test` | Check every script and run every test suite. |
-| `./game.sh help` | List all options. |
-
-`online` and `server` use [gs-server-deploy](https://github.com/gamespice-platform/server-deploy), which bootstrap clones next to this project. Run its `./setup.sh` once first.
 
 ## Running a server
 
@@ -222,6 +239,16 @@ All of these share the same GameSpice addons, so they are the best place to see 
 
 Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
+## Status
+
+Hungario is still a big work in progress and in active development. A lot of it works (see above), but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 41k lines of GDScript, built on roughly 54 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
+
+| Not ready yet |
+| --- |
+| Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
+
+Report problems on the [issue tracker](https://github.com/zees-games/game-hungario/issues).
+
 ## Credits
 
 | Asset | Author / source | License |
@@ -235,16 +262,3 @@ If you made one of these assets and want it removed, open an issue.
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-## Status: work in progress
-
-Hungario is still a big work in progress and in active development. A lot of features work, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 41k lines of GDScript, built on roughly 54 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
-
-| Works today | Not ready yet |
-| --- | --- |
-| 2D grow-by-eating play: food, other players, and splitting to throw half of yourself | Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
-| Offline play against bots and a local dedicated server (`./game.sh`, `./game.sh online`) |  |
-| Running in a browser and on a phone |  |
-| A full headless test suite (`./game.sh test`) |  |
-
-Report problems on the [issue tracker](https://github.com/zees-games/game-hungario/issues).
