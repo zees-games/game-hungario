@@ -235,3 +235,16 @@ If you made one of these assets and want it removed, open an issue.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Status: work in progress
+
+Hungario is still a big work in progress and in active development. A lot of features work, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 41k lines of GDScript, built on roughly 54 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
+
+| Works today | Not ready yet |
+| --- | --- |
+| 2D grow-by-eating play: food, other players, and splitting to throw half of yourself | Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
+| Offline play against bots and a local dedicated server (`./game.sh`, `./game.sh online`) |  |
+| Running in a browser and on a phone |  |
+| A full headless test suite (`./game.sh test`) |  |
+
+Report problems on the [issue tracker](https://github.com/zees-games/game-hungario/issues).
