@@ -27,6 +27,8 @@ const HungryServices := preload("../hungry_services.gd")
 const HungrySettings := preload("hungry_settings.gd")
 const HungrySound := preload("hungry_sound.gd")
 const HungryVoice := preload("hungry_voice.gd")
+const HungryDropped := preload("../hungry_dropped.gd")
+const HungryMapImport := preload("../hungry_map_import.gd")
 const HungryWorkshop := preload("../hungry_workshop.gd")
 const HungryWorld := preload("../hungry_world.gd")
 
@@ -84,6 +86,8 @@ var link: Node = null
 ## gs-menu's Escape menu ([HungrySettings]): Loadout, Game, the stock pages, Controls,
 ## Help & commands on H, and Leave.
 var menu: GSMenu = null
+## Drop and import of map files (gs-map).
+var map_import: GSMapImport = null
 ## The menu's Loadout page.
 var loadout_page: HungryMenus.LoadoutPage = null
 var _offline: bool = false

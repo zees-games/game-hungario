@@ -4,3 +4,4 @@
 game/*.gd
 # Run once (setup, config, cvar tables, descriptions), not per tick:
 cold+: ^(_ready|_init|_enter_tree|_exit_tree|setup.*|_setup.*|configure.*|describe.*|cvar_specs|specs|parse_.*|_parse_.*|load_.*|_load_.*|to_config|from_.*)$
+cold+: ^(wire|_take|say|build|dropped_of|preset_of|add|check|preset_for|rows|title_of)$

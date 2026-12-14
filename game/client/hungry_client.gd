@@ -94,7 +94,7 @@ func _build() -> GSResult:
 		# A subscribed pack map (solo only) is a layout of rocks over one of the game's presets.
 		workshop = HungryWorkshop.new()
 		workshop.follow()
-		world.preset = workshop.preset_for(offline_preset)
+		world.preset = HungryMapImport.preset_of(workshop, offline_preset)
 		if world.preset == null:
 			world.preset = HungryModes.preset_for(offline_preset)
 	world.tick_rate = HungryContent.TICK_RATE
@@ -118,10 +118,10 @@ func _build() -> GSResult:
 		if not netted.ok:
 			return netted
 		_start_remote_workbench()
-
 	_build_client_services()
 	_build_view()
 	_build_ui()
+	map_import = HungryMapImport.build(self, workshop, menu)
 	return GSResult.success(self)
 
 
@@ -411,7 +411,7 @@ func mode_rows() -> Array:
 	if workshop != null:
 		var playing: String = world.preset.layout_variant if world != null and world.preset != null \
 			and world.preset.layout == HungryLayout.WORKSHOP else ""
-		out.append_array(workshop.rows(playing))
+		out.append_array(HungryMapImport.rows(workshop, playing))
 	return out
 
 
@@ -432,7 +432,7 @@ const MODE_BLURBS := {
 func change_mode_offline(id: StringName) -> GSResult:
 	if not _offline:
 		return GSResult.fail(GSError.CODE_STATE, "The server changes the mode.")
-	if not MODE_IDS.has(id) and not (workshop != null and workshop.has(id)):
+	if not MODE_IDS.has(id) and not (workshop != null and HungryMapImport.has(workshop, id)):
 		return GSResult.fail(GSError.CODE_INVALID, "There is no mode called '%s'." % id)
 	_replace_with.call_deferred(id)
 	GSLog.info(CHANNEL, "mode changed from the map menu", {"mode": String(id)})
