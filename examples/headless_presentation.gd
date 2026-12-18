@@ -3,7 +3,7 @@ extends "headless_presentation_settings.gd"
 
 ## Settings, audio, effects, the console and the private arena.
 
-const CHECKS := 162
+const CHECKS := 163
 
 
 func _ready() -> void:

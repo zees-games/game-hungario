@@ -39,6 +39,9 @@ func _map_config_game() -> String:
 	return HungryMapConfig.GAME_ID
 
 func _game_load() -> GSResult:
+	# Below the levels requires.floor.json names, said in the log rather than as a parse error later.
+	var _below := preload("hungry_host_levels.gd").check()
+
 	# Strict on a dedicated server: a typo in cfg/ stops the boot instead of being ignored.
 	var tuned := HungryTuning.result()
 
