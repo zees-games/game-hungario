@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "addons": {
+    "gs_bot": 62,
+    "gs_core": 65,
+    "gs_net": 33,
+    "gs_player_char": 99
+  }
+}
