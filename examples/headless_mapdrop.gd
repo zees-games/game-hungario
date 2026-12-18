@@ -37,6 +37,7 @@ func _run() -> void:
 	var entered := 0
 	var finished := 0
 	_clean()
+	_test_no_user_maps()
 	entered += 1
 	_test_args()
 	finished += 1
@@ -53,6 +54,19 @@ func _run() -> void:
 	game.queue_free()
 	_clean()
 	_report_sections(entered, finished, SECTIONS)
+
+
+## A fresh install has no user://maps: load_all must not list a missing folder (an engine ERROR there failed every
+## browser Solo launch in the release smoke on 2026-12-18). Only an empty folder is removed, so nothing a player dropped is lost.
+func _test_no_user_maps() -> void:
+	var maps := HungryDropped.USER_MAPS
+	if DirAccess.dir_exists_absolute(maps) and DirAccess.get_files_at(maps).is_empty() and DirAccess.get_directories_at(maps).is_empty():
+		DirAccess.remove_absolute(maps)
+	if DirAccess.dir_exists_absolute(maps):
+		return
+	var fresh := HungryDropped.new()
+	fresh.load_all()
+	_check(fresh.files.is_empty() and not DirAccess.dir_exists_absolute(maps), "a fresh install with no user://maps loads nothing and creates nothing")
 
 
 ## A GSMapImport under the suite wired to [param game]'s catalogue, as the client builds it.

@@ -48,6 +48,10 @@ func add(doc: Variant, path: String) -> void:
 
 ## Reads every document already in [constant USER_MAPS], so a map dropped in an earlier session is still listed.
 func load_all() -> void:
+	# A fresh install (a new browser profile) has no user://maps until the first drop; get_files_at on a missing folder logs an
+	# engine ERROR, which the release smoke counts as a failed launch (2026-12-18: it held every shell release for a day).
+	if not DirAccess.dir_exists_absolute(USER_MAPS):
+		return
 	for file in DirAccess.get_files_at(USER_MAPS):
 		if file.get_extension() != "json":
 			continue
