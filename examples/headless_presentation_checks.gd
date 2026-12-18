@@ -126,10 +126,16 @@ func _board_clear_of_chat(hud: HungryHud, ballot: Control) -> void:
 	)
 
 	# A pack naming the strip does not parse on a shell whose gs-ui predates it, so the
-	# requires.json gs-ci derives must ask for gs-ui 4, and nothing may lower it.
+	# requires.json gs-ci derives must ask for gs-ui 4, and no floor may lower it below that
+	# (requires.floor.json lowers other addons to the released server's levels).
 	var asks := GSAddonApi.derive()
+	var ui_floor_ok := true
+	if FileAccess.file_exists("res://" + GSAddonApi.FLOOR_FILE):
+		var floors: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://" + GSAddonApi.FLOOR_FILE))
+		var named: Dictionary = floors.get("addons", {}) if floors is Dictionary else {}
+		ui_floor_ok = not named.has("gs_ui") or int(named["gs_ui"]) >= 4
 	_check(
-		int(asks.get("gs_ui", 0)) >= 4 and not FileAccess.file_exists("res://" + GSAddonApi.FLOOR_FILE),
+		int(asks.get("gs_ui", 0)) >= 4 and ui_floor_ok,
 		"the pack asks a shell for gs-ui level 4, the glance pieces",
 		str(asks.get("gs_ui"))
 	)
