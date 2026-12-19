@@ -358,6 +358,10 @@ func _add_workbench() -> void:
 	var wb := GSGameWorkbench.new()
 	wb.name = "Workbench"
 	wb.listen_host_fn = func() -> bool: return true
+	# Offline: a new round is the world's own restart. Bots here are fixed at launch (`offline_bots`), so no roster rows.
+	wb.restart_round_fn = func(_args: Variant) -> GSResult:
+		world.start(0)
+		return GSResult.success("Round restarted.")
 	for set: GSProfileSet in HungryTuning.binder.profile_sets():
 		wb.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))
 	for id in HungryModes.IDS:
