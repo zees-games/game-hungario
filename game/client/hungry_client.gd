@@ -362,10 +362,7 @@ func _add_workbench() -> void:
 	wb.restart_round_fn = func(_args: Variant) -> GSResult:
 		world.start(0)
 		return GSResult.success("Round restarted.")
-	for set: GSProfileSet in HungryTuning.binder.profile_sets():
-		wb.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))
-	for id in HungryModes.IDS:
-		wb.add_set(HungryModes.binders[id].profile_set(), "Mode: %s" % id)
+	_add_tuning_sets(wb)
 	preload("../hungry_map_edit.gd").setup(self, wb, world, func() -> Camera2D: return camera)
 	add_child(wb)
 	var rt := GSProfileRuntime.new()
@@ -390,10 +387,7 @@ func _start_remote_workbench() -> void:
 	wb.remote_client = workbench_remote
 	wb.remote_fn = func() -> bool: return true
 	wb.config = {"enabled": false}
-	for set: GSProfileSet in HungryTuning.binder.profile_sets():
-		wb.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))
-	for id in HungryModes.IDS:
-		wb.add_set(HungryModes.binders[id].profile_set(), "Mode: %s" % id)
+	_add_tuning_sets(wb)
 	add_child(wb)
 	var started := wb.start(bridge.ensure_runtime())
 	GSLog.result(CHANNEL, "the remote workbench", started)

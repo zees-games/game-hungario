@@ -64,3 +64,11 @@ func _on_say(text: String, channel: StringName = HungryServices.CHANNEL_ALL) -> 
 		bridge.say(channel, text)
 	elif hud != null:
 		hud.say("(offline) %s" % text, Color(0.6, 0.62, 0.66))
+
+
+## The server settings and the seven modes' tuning, as the workbench's sets (solo and online alike).
+func _add_tuning_sets(wb: GSGameWorkbench) -> void:
+	for set: GSProfileSet in HungryTuning.binder.profile_sets():
+		wb.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))
+	for id in HungryModes.IDS:
+		wb.add_set(HungryModes.binders[id].profile_set(), "Mode: %s" % id)
