@@ -32,6 +32,8 @@ const HungryTuning := preload("hungry_tuning.gd")
 
 const HungryModes := preload("hungry_modes.gd")
 
+const HungryBotWorkbench := preload("hungry_bot_workbench.gd")
+
 const HungryWorld := preload("hungry_world.gd")
 
 ## The workbench kind of the ambience cvar set (saved to cfg/.../ambience/server.yml).
@@ -681,6 +683,9 @@ func _start_workbench() -> void:
 		ambient_set = GSGameWorkbench.cvar_set(server.console, HungryAmbience.cvar_types(), AMBIENT_KIND)
 	if ambient_set != null:
 		workbench.add_set(ambient_set, "Ambience (hungry_ambient*)")
+	var bot_set: GSProfileSet = HungryBotWorkbench.make_set(server.console) if server != null and server.console != null else null
+	if bot_set != null:
+		workbench.add_set(bot_set, "Bots (bot_quota*)")
 	for id in HungryModes.IDS:
 		workbench.add_set(HungryModes.binders[id].profile_set(), "Mode: %s" % id)
 	workbench.add_set(spawn_overrides, "Spawn points (per preset)")
@@ -695,6 +700,8 @@ func _start_workbench() -> void:
 	HungryTuning.binder.attach(rt)
 	if ambient_set != null:
 		var _applied := GSGameWorkbench.bind_cvar_set(ambient_set, rt, server.console)
+	if bot_set != null:
+		var _bots_applied := GSGameWorkbench.bind_cvar_set(bot_set, rt, server.console)
 	for id in HungryModes.IDS:
 		HungryModes.binders[id].attach(rt)
 	add_command("workbench", func(ctx: GSCmdContext) -> void: ctx.reply_lines(_workbench_lines()),
