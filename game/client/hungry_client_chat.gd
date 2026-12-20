@@ -67,7 +67,7 @@ func _on_say(text: String, channel: StringName = HungryServices.CHANNEL_ALL) -> 
 
 
 ## The server settings and the seven modes' tuning, as the workbench's sets (solo and online alike).
-func _add_tuning_sets(wb: GSGameWorkbench) -> void:
+func _setup_tuning_sets(wb: GSGameWorkbench) -> void:
 	for set: GSProfileSet in HungryTuning.binder.profile_sets():
 		wb.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))
 	for id in HungryModes.IDS:
