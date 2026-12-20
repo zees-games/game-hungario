@@ -18,6 +18,8 @@ const FLOORS := {
 	"gs_core": 65,
 	"gs_net": 33,
 	"gs_player_char": 99,
+	"gs_game": 81,
+	"gs_menu": 29,
 }
 
 
@@ -32,6 +34,10 @@ static func check() -> int:
 		low += _say("gs_net")
 	if GSAddonApi.build_level("gs_player_char") < int(FLOORS["gs_player_char"]):
 		low += _say("gs_player_char")
+	if GSAddonApi.build_level("gs_game") < int(FLOORS["gs_game"]):
+		low += _say("gs_game")
+	if GSAddonApi.build_level("gs_menu") < int(FLOORS["gs_menu"]):
+		low += _say("gs_menu")
 	return low
 
 

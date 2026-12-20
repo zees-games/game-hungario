@@ -5,7 +5,7 @@ extends GSGameWorkbenchSuite
 
 const HungryServerConfig := preload("../game/hungry_server_config.gd")
 const HungryBotWorkbench := preload("../game/hungry_bot_workbench.gd")
-const BOT_CHECKS := 2
+const BOT_CHECKS := 3
 
 
 func _make_config() -> GSConfig:
