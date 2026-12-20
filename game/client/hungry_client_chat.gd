@@ -16,6 +16,11 @@ func _wire_chat_window() -> void:
 		return
 
 	window.submitted.connect(_on_chat_submitted)
+	# The server's emoji and links policy rides this client's chat; a link is shown, never opened.
+	if chat != null:
+		window.follow_client(chat)
+
+	window.link_clicked.connect(func(_url: String) -> void: pass)
 
 	window.opened.connect(func(_channel: StringName) -> void:
 		if voice != null:

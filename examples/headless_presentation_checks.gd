@@ -99,7 +99,7 @@ func _board_theme(hud: HungryHud) -> void:
 		and hud.vote_label.get_theme_color(&"font_outline_color") == contrast.hud_ink
 		and hud.vote_label.get_theme_constant(&"outline_size") == HungryHud.TEXT_OUTLINE,
 		"a theme picked in the menu reaches the clock and every Label's outline at once")
-	_t = settings.settings.set_value(&"ui_theme", &"midnight")
+	_t = settings.settings.set_value(&"ui_theme", &"console")
 	settings.menu.unfollow_hud(hud)
 	settings.queue_free()
 	_check(
