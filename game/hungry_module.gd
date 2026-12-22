@@ -21,8 +21,20 @@ func _net_config() -> GSNetConfig:
 func _make_bridge() -> Node:
 	return HungryNetBridge.new()
 
-func _wants_platform_module() -> bool:
-	return false
+## The identity layer gs-platform admits players with: profile, rider, the site's stats and points.
+## By path, so a host without the addon still loads this script; null when the host already
+## loaded the platform module, because a second hub would shadow its one.
+func _make_identity() -> Node:
+	const IDENTITY := "res://addons/gs_platform/gs_platform_identity.gd"
+
+	if server == null or server.modules == null or server.modules.has_module("platform") \
+			or not ResourceLoader.exists(IDENTITY):
+		return null
+
+	var made: Node = (load(IDENTITY) as GDScript).new()
+	made.set("avatar_schema", HungryContent.avatar_schema())
+	made.set("stock_avatar_fn", HungryContent.stock_avatar)
+	return made
 
 func _make_services() -> Node:
 	var made := HungryServices.new()

@@ -121,6 +121,7 @@ func _build() -> GSResult:
 	_build_client_services()
 	_build_view()
 	_build_ui()
+	emotes = preload("hungry_emotes.gd").build(self)
 	map_import = HungryMapImport.build(self, workshop, menu)
 	return GSResult.success(self)
 
@@ -164,7 +165,8 @@ func _build_netcode() -> GSResult:
 	if not attached.ok:
 		return attached
 
-	# The server's order again (after the bridge): the remote workbench's frame.
+	# The server's order again (after the bridge): avatar actions, then the remote workbench's frame.
+	var _actions := GSGameAvatarActionMessage.register(net)
 	workbench_remote = GSGameWorkbenchRemoteClient.attach(net)
 	net.messages.seal()
 

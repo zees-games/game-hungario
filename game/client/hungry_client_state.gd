@@ -48,6 +48,8 @@ const BOARD_INTERVAL_SEC := 0.5
 var world: HungryWorld = null
 var net: GSNetManager = null
 var bridge: HungryNetBridge = null
+## The site's emotes, poses and gestures (`hungry_emotes.gd`).
+var emotes: GSGameAvatarActionClient = null
 ## Asks a server whether this player may edit it (sv_workbench_remote); null offline.
 var workbench_remote: GSGameWorkbenchRemoteClient = null
 ## The tuning panel's host: F9 solo, the admin's remote panel on a server that allows it.

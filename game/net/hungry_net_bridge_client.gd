@@ -50,6 +50,16 @@ func _build_piece_entity(piece: HungryPiece, peer_id: int) -> GSNetIdentity:
 
 	return identity
 
+## The player whose pieces [param peer_id] owns on this client, or 0 when it has none here.
+func player_of_peer(peer_id: int) -> int:
+	for behaviour: HungryPieceNet in _behaviours.values():
+		var identity := behaviour.identity
+		if identity != null and identity.owner_peer_id == peer_id and behaviour.piece != null:
+			return behaviour.piece.owner_id
+
+	return 0
+
+
 ## One client tick: record the local command, predict, separate.
 ## The command is recorded [i]before[/i] predicting, because reconciliation replays that history and
 ## an unrecorded input cannot be reproduced.

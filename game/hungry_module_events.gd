@@ -302,7 +302,15 @@ func _on_earned(player_key: String, id: StringName, title: String, points: int) 
 			continue
 
 		hbridge.broadcast_progress(int(player_id), id, title, points)
+		_file_app_points(int(player_id))
 		return
+
+
+## One app-points event (`hg_achievement`) on the site; off until the operator configures app points.
+func _file_app_points(userid: int) -> void:
+	var session: GSClientSession = server.session_by_userid(userid) if server != null else null
+	if session != null:
+		var _r := report_points(session, "hg_achievement")
 
 
 ## The game id a preset is played under, which gs-server, the vote and the rotation call a mode.

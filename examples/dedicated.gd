@@ -4,7 +4,7 @@ extends "dedicated_vote.gd"
 ## [code]godot --headless --path . res://examples/dedicated.tscn[/code], plus `-- --serve` to run one.
 ## It connects no client ([code]sandbox[/code] does); the point is the WebSocket listener browsers need.
 
-const CHECKS := 274
+const CHECKS := 276
 
 
 func _ready() -> void:
@@ -86,18 +86,20 @@ func _run() -> void:
 	_report(CHECKS - (EXIT_PROBE_CHECKS if _is_exit_probe() else 0))
 
 
-## The family cvar `stats_report` is registered, off, and turning it on makes the tracker report.
+## The family cvar `stats_report` is registered, on, and turning it on makes the tracker report.
 func _test_stats_report() -> void:
 	_section("stats_report")
 
 	var cv: GSConVar = _server.console.find_cvar("stats_report")
 	var module := _module()
 	var stats: Object = module.get("stats") if module != null else null
-	_check(cv != null and cv.get_string() == "0", "stats_report is registered and off by default")
-	_check(stats != null and not stats.report_to_backbone, "and the tracker does not report at boot")
+	_check(cv != null and cv.get_string() == "1", "stats_report is registered and on by default")
+	_check(stats != null and not stats.report_to_backbone,
+		"and with no backbone client the tracker does not report at boot")
 	if cv == null or stats == null:
 		return
-	var _off := cv.set_value("1")
+	var _off := cv.set_value("0")
+	var _on := cv.set_value("1")
 	_check(not stats.report_to_backbone, "on with no backbone client stays off, not a crash")
 
 	var client := Node.new()
@@ -114,7 +116,39 @@ func _test_stats_report() -> void:
 	_check(not stats.report_to_backbone, "off stops it again")
 	GSRegistry.unregister_instance(&"gs_backbone_client", client)
 	client.free()
+	_check(_server.modules.has_module("platform") and module.get("identity") != null,
+		"the game loads the platform module, so players are admitted with a profile")
+	_check_app_points()
 	_done()
+
+
+## An unlocked achievement files an app-points event on the session's scoped key.
+func _check_app_points() -> void:
+	var module := _module()
+	var session := GSClientSession.new()
+	session.peer_id = 4141
+	session.userid = 414
+	session.display_name = "Pointer"
+	var _adopted := _server.adopt_session(session)
+	var spy := GDScript.new()
+	spy.source_code = "extends Node\nvar calls: Array = []\nfunc report(key, event_key, count, _meta):\n\tcalls.append([key, event_key, count])\n\treturn null\n"
+	var _built := spy.reload()
+	var who := GDScript.new()
+	who.source_code = "extends RefCounted\nvar claims := {\"scoped_key\": \"scoped-test\"}\n"
+	var _named := who.reload()
+	var reporter: Node = spy.new()
+	var was_points: Variant = module.get("points")
+	module.set("points", reporter)
+	session.identity = who.new()
+	module._stat_keys[414] = "points-test"
+	module._on_earned("points-test", &"eat_100", "Test", 1)
+	_check(reporter.get("calls") == [["scoped-test", "hg_achievement", 1]],
+		"an achievement files an app-points event", str(reporter.get("calls")))
+	var _erased := module._stat_keys.erase(414)
+	session.identity = null
+	module.set("points", was_points)
+	reporter.free()
+	var _released := _server.release_session(session.peer_id)
 
 
 ## The server half of this game's own server browser, asked by a real [GSServer] running it.

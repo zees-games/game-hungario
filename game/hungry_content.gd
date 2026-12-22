@@ -429,6 +429,11 @@ static func avatar_schema() -> GSAvatarSchema:
 	return schema
 
 
+## [method default_avatar] for a player known by key, which is how gs-platform asks.
+static func stock_avatar(player_key: StringName) -> GSAvatar:
+	return default_avatar(absi(String(player_key).hash()) % 1024)
+
+
 ## A deterministic avatar for a player who has none. The look of a guest.
 static func default_avatar(id: int) -> GSAvatar:
 	var avatar := GSAvatar.make(&"hungry_rider")

@@ -30,4 +30,4 @@ module: game/hungry_module.gd
 
 cvars:
   # 1 files the players' stats with the backbone using the server's own ticket; 0 keeps them here.
-  stats_report: "0"
+  stats_report: "1"

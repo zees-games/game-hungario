@@ -718,7 +718,7 @@ func _place_rider(monster: HungryMonster, piece: HungryPiece, mine: bool = false
 	rider.modulate = Color.WHITE
 	rider.position = _at(piece, mine)
 	rider.resize(clampf(piece.radius() * 0.55, 10.0, 90.0))
-	rider.queue_redraw()
+	rider.animate()
 
 
 func _draw_name(monster: HungryMonster, piece: HungryPiece, mine: bool) -> void:

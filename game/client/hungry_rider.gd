@@ -47,6 +47,15 @@ var _step_of: Dictionary = {}
 ## Radius the rider is drawn at. The monster sets this as it grows.
 var scale_radius: float = 18.0
 
+## How long a one-off action and a looping one are drawn for.
+const ACTION_SEC := 1.4
+const LOOP_SEC := 5.0
+
+## The emote, pose or gesture being played, empty for none.
+var action: StringName = &""
+var _action_at_msec: int = 0
+var _action_sec: float = 0.0
+
 
 static func make(p_schema: GSAvatarSchema, p_catalogue: GSAvatarCatalogue) -> HungryRider:
 	var rider := HungryRider.new()
@@ -138,6 +147,54 @@ func _dress(node: Node2D, step: GSAvatarBuilder.Step) -> void:
 		node.call(&"hungry_dress", step.colours, scale_radius)
 
 
+## Plays a site action by id (the figure contract of [GSGameAvatarActionClient]). True always: an
+## id with no motion of its own, an uploaded clip included, is drawn as a wiggle.
+func play_action(id: StringName, loop: bool, elapsed: float) -> bool:
+	action = id
+	_action_sec = LOOP_SEC if loop else ACTION_SEC
+	_action_at_msec = Time.get_ticks_msec() - int(maxf(elapsed, 0.0) * 1000.0)
+	queue_redraw()
+	return true
+
+
+## Moves the rider for the action being played. Called after the renderer has set the resting
+## position, rotation and scale, so it only ever offsets them.
+func animate() -> void:
+	queue_redraw()
+
+	if action == &"":
+		return
+
+	var t := float(Time.get_ticks_msec() - _action_at_msec) / 1000.0
+
+	if t >= _action_sec:
+		action = &""
+		return
+
+	var unit := maxf(4.0, scale_radius)
+	var wave := sin(t * TAU * 2.0)
+
+	match action:
+		&"cheer":
+			position.y -= absf(wave) * unit * 0.8
+		&"dance":
+			rotation = wave * 0.5
+			position.x += sin(t * TAU) * unit * 0.4
+		&"clap":
+			scale = Vector2(1.0 + 0.2 * absf(wave), 1.0 - 0.1 * absf(wave))
+		&"bow", &"nod":
+			position.y += absf(wave) * unit * 0.25
+			scale.y = 1.0 - 0.3 * absf(wave)
+		&"sit":
+			scale = Vector2(1.15, 0.7)
+		&"salute", &"point", &"thumbs_up":
+			rotation = 0.3
+		&"arms_crossed", &"hands_on_hips", &"shrug":
+			scale = Vector2(1.25, 1.0)
+		_:
+			rotation = wave * 0.3
+
+
 ## Slots being built from real content rather than drawn.
 func built_slots() -> int:
 	return _built.size()
@@ -155,6 +212,10 @@ func drawn_slots() -> int:
 
 
 func _draw() -> void:
+	if action != &"":
+		draw_string(ThemeDB.fallback_font, Vector2(-scale_radius, -scale_radius * 1.3),
+			String(action).replace("_", " "), HORIZONTAL_ALIGNMENT_CENTER, scale_radius * 2.0, 14)
+
 	if _steps.is_empty():
 		return
 

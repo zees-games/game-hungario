@@ -385,6 +385,17 @@ func _test_avatar() -> void:
 
 	var refused := schema.validate(forged, GSAvatarEntitlements.everything())
 	_check(not refused.ok, "and a slot the schema does not have is refused")
+
+	# Emotes: the relay names a peer, and the client has to find that peer's rider.
+	_check(_client_bridge.player_of_peer(CLIENT_PEER) == 7,
+		"a relayed action's peer resolves to its player (%d)" % _client_bridge.player_of_peer(CLIENT_PEER))
+	var rider: Node2D = (load("res://game/client/hungry_rider.gd") as GDScript).new()
+	add_child(rider)
+	var played: bool = rider.call(&"play_action", &"wave", false, 0.0)
+	rider.call(&"animate")
+	_check(played and rider.get("action") == &"wave", "and the rider plays it")
+	remove_child(rider)
+	rider.free()
 	_done()
 
 ## A monster somebody else is steering has to move smoothly.
