@@ -726,3 +726,8 @@ func _workbench_lines() -> PackedStringArray:
 	if workbench.running_http:
 		return PackedStringArray(["workbench    http " + JSON.stringify(workbench.http.call("describe"))])
 	return PackedStringArray(["workbench    off (workbench.enabled in cfg/server.yml)"])
+
+
+## The server's bots, marked on the workbench's Players page.
+func bot_ids() -> Array:  # perf-lint: allow untyped_array read when the panel opens
+	return _bots.keys()

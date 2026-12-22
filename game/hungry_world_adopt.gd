@@ -78,3 +78,8 @@ func _use_native_grid() -> void:
 ## What eating grid id [param grid_id] is worth, for [HungryGrid]'s native copy.
 func _grid_worth(grid_id: int) -> float:
 	return field.mass_of(grid_id) if field != null else 0.0
+
+
+## The workbench's Players page (GSGameWorkbench): every monster, `monsters()` of the world above.
+func players() -> Array:  # perf-lint: allow untyped_array read when the panel opens
+	return call(&"monsters")

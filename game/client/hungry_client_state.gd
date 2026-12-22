@@ -116,3 +116,8 @@ var _bots: Array[int] = []
 ## The platform layer ([GSGameClient]): loading cover, settings, Escape menu, console, Tab and M,
 ## pointer rules and the browser filesystem flush. See [method _ready].
 var platform: GSGameClient = null
+
+
+## The offline bots, marked on the workbench's Players page.
+func bot_ids() -> Array[int]:
+	return _bots
