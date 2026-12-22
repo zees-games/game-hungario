@@ -3,7 +3,7 @@ extends GS2DGrid
 const HungryField := preload("hungry_field.gd")
 
 ## The world's [GS2DGrid], with gs-sim's `GSSimGrid2D` kept beside it for the bots.
-## Built only where the library has `grid2d`, on a bot's first ask; its answers are the script's to the bit.
+## A native [GS2DGrid] is shared and given a worth per id; else a copy is built on a bot's first ask.
 ## Why and how: docs/comment-notes.md.
 
 ## What a bot scores an item drop at: worth no mass, but a detour (see [method HungryBot.look_script]).
@@ -22,6 +22,8 @@ var _native: Variant = null
 ## Whether the native copy also judges the pieces it sees (`forage_judged`, gs-sim after 0.2.7);
 ## an older library forages and the script judges.
 var judges := false
+## Whether [member _native] is the base grid's own state rather than a copy kept beside it.
+var _shared := false
 
 
 func _init(p_cell_size: float = 128.0) -> void:
@@ -32,31 +34,39 @@ func _init(p_cell_size: float = 128.0) -> void:
 ## library's `grid2d` module or when the copy failed (an error each time it is tried).
 func native() -> Variant:
 	if _native == null and GSSim.has(&"grid2d"):
-		_native = _adopted()
+		_native = _base_kernel()
+		_shared = _native != null
+		if not _shared:
+			_native = _adopted()
 	return _native
 
 
 ## Drops the native copy; the next [method native] makes a fresh one.
 func drop_native() -> void:
 	_native = null
+	_shared = false
 	judges = false
 
 
 func place(id: int, position: Vector2, radius: float = 0.0) -> void:
 	super(id, position, radius)
-	if _native != null:
+	if _native == null:
+		return
+	if _shared:
+		_native.set_worth(id, _worth(id))
+	else:
 		_native.place(id, position, _worth(id))
 
 
 func remove(id: int) -> void:
 	super(id)
-	if _native != null:
+	if _native != null and not _shared:
 		_native.remove(id)
 
 
 func clear() -> void:
 	super()
-	if _native != null:
+	if _native != null and not _shared:
 		_native.clear()
 
 
@@ -66,13 +76,32 @@ func _worth(id: int) -> float:
 	return float(worth_of.call(id))
 
 
-func _adopted() -> Variant:
-	var copy: Variant = ClassDB.instantiate(&"GSSimGrid2D")
-	copy.set_cell_size(cell_size)
-	copy.set_forage_rules(
+## The base grid's own native state with this game's rules and worths, or null when the base is
+## the script (no library, switched off, or a GameSpice 2D from before `kernel`).
+func _base_kernel() -> Variant:
+	if not has_method(&"kernel"):  # perf-lint: allow dynamic_call an older GameSpice 2D has no kernel()
+		return null
+	var base: Variant = call(&"kernel")  # perf-lint: allow dynamic_call an older GameSpice 2D has no kernel()
+	if base == null:
+		return null
+	_set_rules(base)
+	for id: int in ids():
+		base.set_worth(id, _worth(id))  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	judges = base.has_method(&"forage_judged")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	return base
+
+
+func _set_rules(grid: Variant) -> void:
+	grid.set_forage_rules(
 		HungryField.PIECE_ID_LIMIT, HungryField.ITEM_ID_BASE, HungryField.PLANTED_ID_BASE,
 		PICKUP_WORTH, DISTANCE_BIAS, NEAR
 	)
+
+
+func _adopted() -> Variant:
+	var copy: Variant = ClassDB.instantiate(&"GSSimGrid2D")
+	copy.set_cell_size(cell_size)
+	_set_rules(copy)
 
 	var keys := PackedInt64Array()
 	var counts := PackedInt64Array()
