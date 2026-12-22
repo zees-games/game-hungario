@@ -760,8 +760,7 @@ func _on_hello(player_id: int) -> void:
 
 	_fetch_cosmetics(bridge.avatar_pack_url)
 
-	# The rider goes up as soon as there is somebody to put one on; without a stored avatar the deterministic guest is what every other client draws for this id.
-	bridge.publish_avatar(HungryContent.default_avatar(player_id))
+	# No rider is sent from here: the server dresses each one (the site's avatar, else the guest look), and publishing a guest look would replace it.
 
 
 ## Downloads this server's rider content, if it has any and this build can.

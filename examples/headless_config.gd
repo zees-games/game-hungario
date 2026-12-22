@@ -17,8 +17,8 @@ const HungryTuning := preload("../game/hungry_tuning.gd")
 const ROOT_ARG := "--cfgroot="
 var ROOT := _root()
 const GAME := "game-hungario"
-const CHECKS := 63
-const SECTIONS := 7
+const CHECKS := 66
+const SECTIONS := 8
 
 
 func _ready() -> void:
@@ -45,7 +45,18 @@ func _run() -> void:
 	_layers()
 	_templates()
 	_delivered_modes()
+	_site_rider()
 	_report_sections(SECTIONS, SECTIONS, SECTIONS, CHECKS)
+
+
+## A member's site avatar is their rider, and it is one the server accepts.
+func _site_rider() -> void:
+	var site := GSAvatar.make(&"builtin")
+	site.set_part(&"top", &"top.skin-b")
+	var rider := HungryContent.from_site(site)
+	_check(rider != null and rider.colour_of(&"body", 0).is_equal_approx(Color("cb4248")), "a site avatar colours the rider with its shirt")
+	_check(rider != null and HungryContent.avatar_schema().validate(rider).ok, "and the server accepts it")
+	_check(HungryContent.from_site(HungryContent.default_avatar(1)) == null, "a document that is not the site's is left alone")
 
 
 ## A delivered pack's modes carry a content key: bundled (empty key) would let the vote pick one and send the client no content sync.

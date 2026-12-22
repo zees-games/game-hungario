@@ -34,6 +34,7 @@ func _make_identity() -> Node:
 	var made: Node = (load(IDENTITY) as GDScript).new()
 	made.set("avatar_schema", HungryContent.avatar_schema())
 	made.set("stock_avatar_fn", HungryContent.stock_avatar)
+	made.set("avatar_translate_fn", HungryContent.from_site)
 	return made
 
 func _make_services() -> Node:

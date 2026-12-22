@@ -434,6 +434,25 @@ static func stock_avatar(player_key: StringName) -> GSAvatar:
 	return default_avatar(absi(String(player_key).hash()) % 1024)
 
 
+## A member's site avatar (the site's `builtin` document) as their rider: the shirt's colour on a plain body, since the riders are 2D parts and the site's people are 3D. See `GSPlatformIdentity.avatar_translate_fn`.
+## Null for a document that is not the site's or names no skin the kit has.
+static func from_site(foreign: GSAvatar) -> GSAvatar:
+	if foreign == null or foreign.schema_id != &"builtin":
+		return null
+
+	# The site files a part as `<slot>.<option>` (`top.skin-k`).
+	var letter := String(foreign.part_in(&"top")).trim_prefix("top.").trim_prefix("skin-")
+
+	if not GSHumanoidLook.SITE_SKINS.has(letter):
+		return null
+
+	var avatar := GSAvatar.make(&"hungry_rider")
+	avatar.set_part(&"body", &"rider_pip" if "abcdefghijklmnopqr".find(letter) % 2 == 0 else &"rider_blob")
+	avatar.set_colour(&"body", 0, Color(str(GSHumanoidLook.SITE_SKINS[letter][2])))
+	avatar.set_colour(&"body", 1, Color.WHITE)
+	return avatar
+
+
 ## A deterministic avatar for a player who has none. The look of a guest.
 static func default_avatar(id: int) -> GSAvatar:
 	var avatar := GSAvatar.make(&"hungry_rider")
