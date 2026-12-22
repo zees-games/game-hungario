@@ -330,6 +330,14 @@ static func stats_schema() -> GSStatsSchema:
 	var _rank := GSStatsRank.declare(schema, &"rank_score", "Rank score")
 	return schema
 
+# By path: a gs-stats from before boards has no such file.
+const BOARDS_SCRIPT := "res://addons/gs_stats/runtime/gs_stats_boards.gd"
+const BOARD_ROWS := [
+	{"key": "top_mass", "stat": &"top_mass", "name": "Biggest monster", "unit": " mass"},
+	{"key": "pieces_eaten", "stat": &"pieces_eaten", "name": "Most devoured"},
+]
+
+
 func _build_stats() -> void:
 	stats = GSStatsTracker.new()
 	stats.name = "Stats"
@@ -353,6 +361,12 @@ func _build_stats() -> void:
 	# The registered tracker is what GSGameStatsReport's default apply flips.
 	GSRegistry.register(GSGameStatsFeed.SERVICE, stats)
 	var _report := bind_stats_report()
+
+	# The site boards of HungryProgress.board_defs that a visit's numbers answer: nothing else files them.
+	# Not fewest_deaths, which standing still would win.
+	if ResourceLoader.exists(BOARDS_SCRIPT):
+		var site_boards: GDScript = load(BOARDS_SCRIPT)
+		site_boards.attach(stats, BOARD_ROWS)
 
 	world.food_eaten.connect(_on_stat_food)
 	world.fruit_eaten.connect(_on_stat_fruit)
