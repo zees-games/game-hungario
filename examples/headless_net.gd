@@ -1,6 +1,6 @@
 extends "res://examples/headless_net_game.gd"
 
-const CHECKS := 197
+const CHECKS := 198
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)

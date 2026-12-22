@@ -394,6 +394,8 @@ func _test_avatar() -> void:
 	var played: bool = rider.call(&"play_action", &"wave", false, 0.0)
 	rider.call(&"animate")
 	_check(played and rider.get("action") == &"wave", "and the rider plays it")
+	rider.set("scale_radius", 30.0)
+	_check(is_equal_approx(rider.call(&"trail_units"), 60.0), "a trail is as wide as its rider, so it grows with the monster")
 	remove_child(rider)
 	rider.free()
 	_done()

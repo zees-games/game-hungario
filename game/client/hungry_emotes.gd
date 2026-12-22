@@ -19,6 +19,8 @@ static func build(client: HungryClientState) -> GSGameAvatarActionClient:
 	var figure_fn := func(peer_id: int) -> Object:
 		return figure(client, peer_id)
 	actions.attach(client.net, input, figure_fn)
+	# Published for the shell, which hangs a player's trail on the figure it finds here.
+	GSGameClientAvatars.publish_figures(client, figure_fn)
 	actions.follow_account(GSRegistry.get_service(&"gs_auth_client"))
 	return actions
 

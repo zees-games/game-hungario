@@ -65,6 +65,11 @@ static func make(p_schema: GSAvatarSchema, p_catalogue: GSAvatarCatalogue) -> Hu
 	return rider
 
 
+## World units per metre for gs-trail's 2D ribbon: a metre-wide trail is as wide as the rider, so it grows with the monster.
+func trail_units() -> float:
+	return scale_radius * 2.0
+
+
 ## Dresses the rider. Safe to call repeatedly with the same document.
 func wear(document: GSAvatar) -> void:
 	if document == null or schema == null:
