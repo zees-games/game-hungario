@@ -470,7 +470,6 @@ func _build_ui() -> void:
 	screens.service_scope = &"hungry"
 	# A blob game is played with a visible cursor: the cursor is the control.
 	screens.idle_mouse_mode = GSScreen.Mouse.VISIBLE
-	screens.ui_theme = GSUiTheme.space()
 	layer.add_child(screens)
 	screens.setup()
 
