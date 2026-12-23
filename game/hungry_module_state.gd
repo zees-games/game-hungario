@@ -221,8 +221,10 @@ func _entitlements_for_key(user_key: String) -> GSLoadoutEntitlements:
 
 	return granted
 
+## The manager's answer, not [method _entitlements_for_key]'s: the manager adds what the site store sold, and a bridge that did not know of it refused the loadout holding it.
 func _entitlements_for_player(player_id: int) -> GSLoadoutEntitlements:
-	return _entitlements_for_key(HungryContent.loadout_key(player_id))
+	var key: String = HungryContent.loadout_key(player_id)
+	return loadouts.entitlements_for(key) if loadouts != null else _entitlements_for_key(key)
 
 ## Saves a published loadout, so it survives a respawn and a mode change.
 ## Through the manager, the trust boundary (rate limit, cap, schema, entitlements, key usability);

@@ -374,6 +374,13 @@ func _test_loadouts() -> void:
 	var owned := module.loadouts.entitlements_for(HungryContent.loadout_key(1))
 	_check(owned.count() == 0, "and grants nothing until something says otherwise")
 
+	# What the site store sold reaches the manager's source; the bridge that accepts a published loadout must ask the same one.
+	var source: Callable = module.loadouts.entitlement_source
+	module.loadouts.entitlement_source = func(_key: String) -> GSLoadoutEntitlements: return GSLoadoutEntitlements.of([&"sold_on_the_site"])
+	var bridge_owned: GSLoadoutEntitlements = module.hbridge.entitlement_source.call(1)
+	module.loadouts.entitlement_source = source
+	_check(bridge_owned.count() == 1, "and the bridge knows an item the manager's source grants")
+
 	var default_loadout := module.loadouts.schema.default_loadout()
 	_check(
 		GSLoadoutValidator.validate(default_loadout, module.loadouts.schema, owned).ok,
