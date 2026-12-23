@@ -1,7 +1,7 @@
 {
-    "id": "game-hungario",
-    "name": "Hungario",
-    "settings": "game_hungario",
+	"id": "hungario",
+	"name": "Hungario",
+	"settings": "game_hungario",
 	"server_scene": "res://game/modes/classic.tscn",
 	"module": "res://game/hungry_module.gd",
 	"max_players": 32
