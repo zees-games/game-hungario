@@ -370,12 +370,32 @@ func _build_stats() -> void:
 		var site_boards: GDScript = load(BOARDS_SCRIPT)
 		site_boards.attach(stats, BOARD_ROWS)
 
-	world.food_eaten.connect(_on_stat_food)
-	world.fruit_eaten.connect(_on_stat_fruit)
-	world.item_taken.connect(_on_stat_item)
-	world.piece_eaten.connect(_on_stat_piece)
-	world.player_died.connect(_on_stat_death)
-	world.monster_burst.connect(_on_stat_burst)
+	_watch_stats(world)
+
+
+## Counts what happens in [param target]: at load, and again for the world each mode change brings.
+func _watch_stats(target: HungryWorld) -> void:
+	if target == null or stats == null or target.food_eaten.is_connected(_on_stat_food):
+		return
+	target.food_eaten.connect(_on_stat_food)
+	target.fruit_eaten.connect(_on_stat_fruit)
+	target.item_taken.connect(_on_stat_item)
+	target.piece_eaten.connect(_on_stat_piece)
+	target.player_died.connect(_on_stat_death)
+	target.monster_burst.connect(_on_stat_burst)
+	if target.match_node != null:
+		target.match_node.round_ended.connect(_report_round_points)
+
+
+## App points for a finished round (`round_played`), one per seated player; an abandoned round pays nobody.
+func _report_round_points(_number: int, _winner: int, outcome: int) -> void:
+	if outcome == GSMatchRules.Outcome.ABANDONED or roster == null:
+		return
+	for userid: int in roster.joined:
+		var session := roster.session_of(userid)
+		if session != null:
+			var _r := report_points(session, "round_played", 1, {"humans": roster.joined.size()})
+
 
 ## The tracker's key for a world player id, or empty for a bot or a keyless guest.
 func _stat_key(player_id: int) -> StringName:

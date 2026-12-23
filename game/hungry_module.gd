@@ -268,6 +268,7 @@ func _hand_world_to_layers() -> void:
 
 	_hand_spawn_overrides(world)
 	_watch_spawns(world)
+	_watch_stats(world)
 
 
 func _build_mod_tools() -> void:
