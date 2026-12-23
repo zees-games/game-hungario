@@ -2,7 +2,7 @@ extends "headless_round_food.gd"
 
 ## Plays whole rounds of the game with nobody watching, and checks that they work.
 
-const CHECKS := 494
+const CHECKS := 495
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -33,7 +33,7 @@ func _run() -> void:
 	_test_ejecting()
 	_test_loadout()
 	_test_rider()
-	_test_interface()
+	await _test_interface()
 	_test_the_gauntlet()
 	_test_the_warrens()
 	_test_the_slalom()
@@ -1527,7 +1527,7 @@ func _test_interface() -> void:
 	hud.bind_stack(stack)
 
 	_interface_hud(hud, stack)
-	_interface_board(world)
+	await _interface_board(world)
 	_interface_loadout_page()
 	_interface_threat_rings(world)
 	_interface_watching(world, hud)

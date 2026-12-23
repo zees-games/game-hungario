@@ -315,6 +315,9 @@ func _interface_board(world: HungryWorld) -> void:
 		"the Tab board draws every monster, ranked as the world ranks them", str(drawn))
 	board.close()
 	_check(not board.is_open(), "and goes when it is closed")
+	# The shared interactive board: right button, profile click on a player but not a bot, row menu.
+	var probe: Dictionary = await GSMenuScoreboardProbe.run(board, get_tree())
+	_check(bool(probe.get("ok", false)), "the board goes interactive, a click opens a player's profile and a right click gives a menu", str(probe))
 	board.queue_free()
 
 
