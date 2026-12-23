@@ -334,6 +334,8 @@ func clear_effect(flag: int) -> void:
 
 ## Drops effects that have run out. Called once a tick, before anything reads them.
 func expire_effects(tick: int) -> void:
+	if effects.is_empty():
+		return
 	for flag in effects.keys():
 		if int(effects[flag]) <= tick:
 			effects.erase(flag)

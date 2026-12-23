@@ -8,6 +8,7 @@ const HungryPlayerStack := preload("hungry_player_stack.gd")
 const HungryPreset := preload("hungry_preset.gd")
 const HungryTuning := preload("hungry_tuning.gd")
 const HungrySpectate := preload("hungry_spectate.gd")
+const HungryWorldNative := preload("hungry_world_native.gd")
 
 ## The game: an arena, four fields of food, a set of monsters, and the rules that
 ## connect them.
@@ -126,6 +127,10 @@ var _scaled: GS2DTunables = null
 ## One piece's view of its monster's command. One instance, reused: see
 ## [method command_for_piece].
 var _piece_command: GS2DCommand = GS2DCommand.new()
+## The loops of [method tick] in gs-sim, when it can take them.
+var _native_tick := HungryWorldNative.new()
+## Every monster's mass as [method _sync_flags] left it, in order; empty when the script did it.
+var _masses := PackedFloat64Array()
 
 
 func _exit_tree() -> void:
@@ -420,15 +425,13 @@ func monster_for(id: int) -> HungryMonster:
 
 func monsters() -> Array[HungryMonster]:
 	var out: Array[HungryMonster] = []
-	for key in _monsters.keys():
-		out.append(_monsters[key])
+	out.assign(_monsters.values())
 	return out
 
 
 func player_ids() -> Array[int]:
 	var out: Array[int] = []
-	for key in _monsters.keys():
-		out.append(int(key))
+	out.assign(_monsters.keys())
 	out.sort()
 	return out
 
@@ -841,6 +844,7 @@ func command_for_piece(
 
 
 func _simulate_monsters(commands: Dictionary, delta: float) -> void:
+	var batched := _native_tick.begin(self, motor, delta)
 	for id in player_ids():
 		var monster: HungryMonster = _monsters[id]
 
@@ -874,29 +878,38 @@ func _simulate_monsters(commands: Dictionary, delta: float) -> void:
 
 		monster.last_command = command.duplicate_command()
 
-		motor.tunables = _tunables_for(monster, _tick)
+		if batched:
+			_native_tick.queue(monster, command, _tunables_for(monster, _tick).max_speed)
+		else:
+			_roam(monster, command, delta)
 
-		var pointer := pointer_of(monster, command)
-
-		for piece in monster.pieces:
-			# The monster's admin bits into every piece, every tick, on the authority only.
-			if is_authority:
-				GS2DAdminModifiers.adopt(piece.state, monster.admin)
-
-			# What a frame is drawn between, as [method simulate_piece] records it: offline
-			# every monster is simulated here, the bots included.
-			piece.drawn_two_back = piece.drawn_from
-			piece.drawn_from = piece.state.position
-
-			motor.simulate(
-				piece.state, command_for_piece(command, piece, pointer), delta, _tick
-			)
-			block_piece(piece)
-
-		_separate(monster, delta)
+	if batched:
+		for monster in _native_tick.finish(_tick, is_authority):
+			_roam(monster, monster.last_command, delta)
 
 	motor.tunables = tunables
 	_shed_outgrown()
+
+
+## Moves one monster's pieces and pushes them apart. The spec of gs-sim's `GSSimHunger.roam`.
+func _roam(monster: HungryMonster, command: GS2DCommand, delta: float) -> void:
+	motor.tunables = _tunables_for(monster, _tick)
+	var pointer := pointer_of(monster, command)
+
+	for piece in monster.pieces:
+		# The monster's admin bits into every piece, every tick, on the authority only.
+		if is_authority:
+			GS2DAdminModifiers.adopt(piece.state, monster.admin)
+
+		# What a frame is drawn between, as [method simulate_piece] records it: offline
+		# every monster is simulated here, the bots included.
+		piece.drawn_two_back = piece.drawn_from
+		piece.drawn_from = piece.state.position
+
+		motor.simulate(piece.state, command_for_piece(command, piece, pointer), delta, _tick)
+		block_piece(piece)
+
+	_separate(monster, delta)
 
 
 ## Keeps a monster's own pieces from sitting inside each other before they may merge.
@@ -944,7 +957,7 @@ func _resolve_field() -> void:
 	var rules := tunables.mass_rules
 	var touched := false
 
-	for piece_id in _sorted_piece_ids():
+	for piece_id in _native_tick.feeding(self, monsters(), _sorted_piece_ids):
 		var piece: HungryPiece = _pieces.get(piece_id)
 
 		if piece == null:
@@ -1059,7 +1072,7 @@ func _resolve_pieces() -> void:
 
 	# Sorted, so two machines resolve the same collisions in the same order (dictionary order is no guarantee).
 	# The `eaten` set because one piece can be in range of two eaters on the same tick.
-	for piece_id in _sorted_piece_ids():
+	for piece_id in _native_tick.hunting(self, monsters(), _sorted_piece_ids, _tick):
 		if eaten.has(piece_id):
 			continue
 
@@ -1185,10 +1198,7 @@ func forget_piece(piece_id: int) -> void:
 
 func _sorted_piece_ids() -> Array[int]:
 	var out: Array[int] = []
-
-	for key in _pieces.keys():
-		out.append(int(key))
-
+	out.assign(_pieces.keys())
 	out.sort()
 	return out
 
@@ -1536,6 +1546,9 @@ func _refill_field() -> void:
 
 ## Copies each monster's effect bits onto its pieces, and marks the rider.
 func _sync_flags() -> void:
+	_masses = _native_tick.sweep(self, monsters(), _tick)
+	if not _masses.is_empty():
+		return
 	for monster in monsters():
 		monster.flags = monster.effect_flags(_tick)
 
@@ -1567,11 +1580,11 @@ func _apply_flags(
 
 ## Keeps the scoreboard's score in step with mass.
 func _sync_scores() -> void:
-	for monster in monsters():
-		var record := match_node.scoreboard.find(str(monster.id))
-
+	var all := monsters()
+	for at in all.size():
+		var record := match_node.scoreboard.find(str(all[at].id))
 		if record != null:
-			record.score = int(monster.mass())
+			record.score = int(_masses[at] if at < _masses.size() else all[at].mass())
 
 
 func _on_respawn_due(key: String, _spawn: GSSpawnPoint, _tick_value: int) -> void:
@@ -1611,17 +1624,7 @@ func interest_for(player_id: int, limit: int = 420) -> Array[int]:
 
 
 func leaderboard(count: int = 10) -> Array[HungryMonster]:
-	var ranked := monsters()
-
-	ranked.sort_custom(func(a: HungryMonster, b: HungryMonster) -> bool:
-		if not is_equal_approx(a.mass(), b.mass()):
-			return a.mass() > b.mass()
-		# Ties on the id, so two machines produce the same order. A leaderboard whose
-		# rows swap for no reason is the classic symptom of an unstable sort.
-		return a.id < b.id
-	)
-
-	return ranked.slice(0, count)
+	return HungryWorldNative.leaders(monsters(), count)
 
 
 func current_tick() -> int:
