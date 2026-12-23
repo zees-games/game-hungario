@@ -57,7 +57,7 @@ func _run() -> void:
 
 
 ## A fresh install has no user://maps: load_all must not list a missing folder (an engine ERROR there failed every
-## browser Solo launch in the release smoke on 2026-12-18). Only an empty folder is removed, so nothing a player dropped is lost.
+## browser Solo launch in the release smoke). Only an empty folder is removed, so nothing a player dropped is lost.
 func _test_no_user_maps() -> void:
 	var maps := HungryDropped.USER_MAPS
 	if DirAccess.dir_exists_absolute(maps) and DirAccess.get_files_at(maps).is_empty() and DirAccess.get_directories_at(maps).is_empty():

@@ -1,21 +1,13 @@
 extends RefCounted
-## The addon levels this game is checked to run on, below the levels it is built against.
-##
-## requires.floor.json lowers four addons to the levels the released server lock carries
-## (gs-server-deploy v0.1.204, 2026-12-18), so a fix can ship while a newer shell is held
-## back. The game's own code uses nothing those levels lack (gs-ci's check-floor-uses.py,
-## and v0.1.24 ran on that shell): on a host at the floor it runs the same path as on the
-## newest one. This asks the host for each level once at load (server module) and names, in the log, any
-## addon that is below what the game was checked on, since a host that mounts the pack
-## without reading requires.json (a source run, an old loader) would otherwise fail later
-## with a parse error that names a member instead of the addon. Keep FLOORS equal to
-## requires.floor.json; headless_presentation checks they match.
+## The addon levels this game is checked to run on: requires.floor.json lowers some below the built-against ones.
+## The server module asks each once and logs any below its floor (a source run or old loader skips requires.json).
+## Keep FLOORS equal to requires.floor.json; headless_presentation checks they match.
 
 const CHANNEL := "hungry.host"
 
 const FLOORS := {
 	"gs_bot": 62,
-	"gs_core": 65,
+	"gs_core": 68,
 	"gs_net": 33,
 	"gs_player_char": 99,
 	"gs_game": 94,

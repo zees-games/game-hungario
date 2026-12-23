@@ -54,7 +54,7 @@ static func say(line: String, client: Node) -> void:
 	if hud != null:
 		hud.call(&"say", line)
 	else:
-		print(line)
+		GSLog.info("hungry.map_import", line)
 
 
 ## The dropped list kept on the workshop (solo only), made and read once.
