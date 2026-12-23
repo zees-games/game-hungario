@@ -11,7 +11,7 @@ const FLOORS := {
 	"gs_net": 33,
 	"gs_player_char": 99,
 	"gs_game": 94,
-	"gs_menu": 29,
+	"gs_menu": 32,
 }
 
 
