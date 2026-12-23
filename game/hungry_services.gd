@@ -1,6 +1,7 @@
 extends Node
 
 const HungryNetBridge := preload("net/hungry_net_bridge.gd")
+const HungryChatRelay := preload("hungry_chat_relay.gd")
 const HungryWorld := preload("hungry_world.gd")
 
 ## Chat, moderation and voice, wired to this arena's people and this game's wire.
@@ -256,7 +257,9 @@ func _build_relay() -> GSResult:
 		)
 		return GSResult.success(null)
 
-	relay = GSChatRelay.new()
+	var account_relay := HungryChatRelay.new()
+	account_relay.server = server
+	relay = account_relay
 	relay.name = "ChatRelay"
 	relay.router = chat
 	relay.config = relay_config
