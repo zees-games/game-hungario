@@ -4,6 +4,7 @@ const HungryBot := preload("../game/hungry_bot.gd")
 const HungryGrid := preload("../game/hungry_grid.gd")
 const HungryPreset := preload("../game/hungry_preset.gd")
 const HungryWorld := preload("../game/hungry_world.gd")
+const HungryWorldNative := preload("../game/hungry_world_native.gd")
 
 ## [method HungryBot.look_for] asked of gs-sim's `GSSimGrid2D` answers as the script does, to the bit, native on or off.
 ## With no library the native half is skipped; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
@@ -130,7 +131,7 @@ func _section_presets() -> void:
 
 func _section_lockstep() -> void:
 	_entered += 1
-	print("native_forage off steers the same, tick for tick")
+	print("native_forage and the native tick off play the same, tick for tick")
 	var on_world := _world(&"frenzy")
 	var off_world := _world(&"frenzy")
 	var first_differ := -1
@@ -145,7 +146,9 @@ func _section_lockstep() -> void:
 		if first_differ < 0 and not _same_commands(on_commands, off_commands):
 			first_differ = tick
 		on_world.tick(on_commands)
+		HungryWorldNative.enabled = false
 		off_world.tick(off_commands)
+		HungryWorldNative.enabled = true
 	_check((on_world.arena.grid as HungryGrid)._native != null and (off_world.arena.grid as HungryGrid)._native == null, "only the native world made a native copy")
 	_check(first_differ < 0 and commands > LOCKSTEP_TICKS, "every bot command is the same", "first differ at tick %d of %d (%d commands)" % [first_differ, LOCKSTEP_TICKS, commands])
 	_drop(on_world)
