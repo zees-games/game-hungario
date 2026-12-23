@@ -30,6 +30,17 @@ func _write(writer: GSNetWriter) -> void:
 	command.write(writer, MAX_REACH)
 
 
+## [method _read] as rows of kind, bits, min and max ([code]GSNetReader.Field[/code] by number), so gs-sim reads a packet's commands in one call.
+## Change it with [method _write]: a debug build says so when the two differ.
+func _wire_layout() -> PackedFloat64Array:
+	# Empty with an older gs-2d: _read reads.
+	return command.call(&"wire_layout", MAX_REACH) if command.has_method(&"wire_layout") else PackedFloat64Array()  # perf-lint: allow dynamic_call once per script, an older addon lacks it
+
+
+func _wire_names() -> PackedStringArray:
+	return command.call(&"wire_names", "command") if command.has_method(&"wire_names") else PackedStringArray()  # perf-lint: allow dynamic_call once per script, an older addon lacks it
+
+
 func _read(reader: GSNetReader) -> void:
 	command = GS2DCommand.new()
 	command.read(reader, MAX_REACH)
