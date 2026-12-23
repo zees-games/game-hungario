@@ -5,10 +5,16 @@ const HungryPaths := preload("hungry_paths.gd")
 const HungryMonster := preload("hungry_monster.gd")
 const HungryWorld := preload("hungry_world.gd")
 const HungryLayout := preload("hungry_layout.gd")
+const HungryHunters := preload("hungry_hunters.gd")
+const HungryWorldNative := preload("hungry_world_native.gd")
+const LayoutNative := preload("hungry_layout_native.gd")
 
 ## NPC monsters that roam the arena, eat what they can and run from what they cannot.
 
 const CHANNEL := "hungry.hunters"
+
+## How far off a hunter still counts as pressure on a player.
+const PRESSURE_REACH := 1800.0
 
 ## The scene every hunter is. Bare: a hunter has no art and is drawn by the client from
 ## its kind and its radius, exactly as a piece of food is.
@@ -40,6 +46,7 @@ var director: GSNpcDirector = null
 
 ## The world this hunts in. Set before [method setup].
 var world: HungryWorld = null
+var _native := HungryWorldNative.new()
 
 ## Whether this end actually runs hunters. A client mirrors and never spawns.
 var authoritative: bool = false
@@ -382,6 +389,9 @@ static func nav_for(layout: HungryLayout, bounds: Rect2) -> GSNpcNavData:
 		layout.blocks,
 	])
 
+	if LayoutNative.fill_nav(data, layout, HungryLayout, bounds, NAV_CLEARANCE, NAV_SPACING):
+		return data
+
 	var inner := bounds.grow(-NAV_CLEARANCE)
 	var columns := int(floor(inner.size.x / NAV_SPACING)) + 1
 	var rows := int(floor(inner.size.y / NAV_SPACING)) + 1
@@ -490,7 +500,10 @@ func _candidates() -> Array:
 
 ## What the director measures its phases against.
 func _report_stress() -> void:
-	for monster in world.monsters():
+	var monsters := world.monsters()
+	var pressures := LayoutNative.pressures(self, HungryHunters, monsters, _hunters.values(), mass_of, eat_ratio(), PRESSURE_REACH)
+	for i in monsters.size():
+		var monster := monsters[i]
 		if not monster.alive or monster.piece_count() == 0:
 			director.forget_player(StringName("%s%d" % [PLAYER_PREFIX, monster.id]))
 			continue
@@ -498,7 +511,7 @@ func _report_stress() -> void:
 		director.report_player(
 			StringName("%s%d" % [PLAYER_PREFIX, monster.id]),
 			GSNpcInstance.to_plane(monster.centre()),
-			_pressure_on(monster)
+			pressures[i] if not pressures.is_empty() else _pressure_on(monster)
 		)
 
 
@@ -523,17 +536,36 @@ func _pressure_on(monster: HungryMonster) -> float:
 			continue
 
 		var distance: float = here.distance_to(state["at"])
-		worst = maxf(worst, clampf(1.0 - distance / 1800.0, 0.0, 1.0))
+		worst = maxf(worst, clampf(1.0 - distance / PRESSURE_REACH, 0.0, 1.0))
 
 	return 1.0 - worst
 
+
+
+## The living hunters' wire ids from the first that reaches somebody on: none before it can meet anybody.
+func _reaching() -> Array[int]:
+	var ids: Array[int] = []  # perf-lint: allow alloc one a tick, as the keys it stands in for
+	var places := PackedVector2Array()
+	var reaches := PackedFloat64Array()
+	for wire_id: int in _hunters:
+		var state: Dictionary = _hunters[wire_id]  # perf-lint: allow untyped_array a hunter's fields differ in type
+		if state["alive"]:
+			ids.append(wire_id)
+			places.push_back(state["at"])
+			reaches.push_back(state["radius"])
+	if ids.is_empty():
+		return ids
+	var first := _native.first_contact(world, world.monsters(), places, reaches)
+	if first < 0:
+		ids.clear()
+	return ids.slice(first) if first > 0 else ids
 
 
 ## A hunter and a monster meeting. The same ratio everything else in this game uses.
 func _resolve_eating() -> void:
 	var ratio := eat_ratio()
 
-	for wire_id in _hunters.keys():
+	for wire_id in _reaching():
 		var state: Dictionary = _hunters[wire_id]
 
 		if not bool(state["alive"]):

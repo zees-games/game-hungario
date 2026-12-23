@@ -6,6 +6,7 @@ const HungryTuning := preload("hungry_tuning.gd")
 const HungryMonster := preload("hungry_monster.gd")
 const HungryPiece := preload("hungry_piece.gd")
 const HungryWorld := preload("hungry_world.gd")
+const HungryHazards := preload("hungry_hazards.gd")
 
 ## Things standing in the arena that nobody placed by hand: rocks, spikes and lures.
 ##
@@ -26,6 +27,11 @@ const HungryWorld := preload("hungry_world.gd")
 ## everything else that moves a piece runs.
 
 const CHANNEL := "hungry.hazards"
+
+const HungryWorldNative := preload("hungry_world_native.gd")
+const RESOLVE_HOOKS: PackedStringArray = ["_resolve_piece"]
+
+var _native := HungryWorldNative.new()
 
 static var HAZARD_SCENE := HungryPaths.rebase("res://game/hungry_hazard_body.tscn")
 
@@ -321,12 +327,25 @@ func resolve() -> void:
 	if not authoritative or world == null or _placements.is_empty():
 		return
 
-	for monster in world.monsters():
+	for monster in _touched():
 		if not monster.alive:
 			continue
 
 		for piece in monster.pieces:
 			_resolve_piece(monster, piece)
+
+
+## The monsters a hazard overlaps; everybody when a script decides for itself what a hazard reaches.
+func _touched() -> Array[HungryMonster]:
+	var monsters := world.monsters()
+	if GSNativeHooks.overridden(self, HungryHazards, RESOLVE_HOOKS, CHANNEL):
+		return monsters
+	var places := PackedVector2Array()
+	var radii := PackedFloat64Array()
+	for placement: Dictionary in _placements.values():
+		places.push_back(placement["at"])
+		radii.push_back(radius_of(placement["def"]))
+	return _native.touching(world, monsters, places, radii)
 
 
 func _resolve_piece(monster: HungryMonster, piece: HungryPiece) -> void:

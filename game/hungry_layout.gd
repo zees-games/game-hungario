@@ -1,6 +1,7 @@
 extends RefCounted
 
 const HungryLayout := preload("hungry_layout.gd")
+const LayoutNative := preload("hungry_layout_native.gd")
 
 ## The solid geometry a level is built out of, derived rather than replicated.
 
@@ -1377,6 +1378,9 @@ func reach(bounds: Rect2, from: Vector2, radius: float, cell: float = 24.0) -> D
 ## The biggest stretch of floor a disc of [param radius] can move about in, as a Dictionary of the grid, the reached cells and counts.
 ## Used so a spawn never lands in a pocket the thing cannot leave; every free cell is flooded once.
 func main_region(bounds: Rect2, radius: float, cell: float = 24.0) -> Dictionary:
+	var found := LayoutNative.main_region(self, HungryLayout, bounds, radius, cell)
+	if not found.is_empty():
+		return found
 	var grid := _grid(bounds, radius, cell)
 	var columns: int = grid["columns"]
 	var rows: int = grid["rows"]
@@ -1649,36 +1653,7 @@ func resolve_circle(state: GS2DState, radius: float) -> bool:
 
 ## A point outside everything solid, searched outward from [param at].
 func nearest_clear(at: Vector2, radius: float, bounds: Rect2) -> Vector2:
-	var here := at
-
-	# Bounded, because two overlapping rocks can hand a point back and forth. Twelve is
-	# far more than the three or four a real layout needs and still terminates.
-	for _attempt in range(12):
-		var pushed := here
-		var hit := false
-
-		for block in blocks:
-			var block_at := Vector2(block.x, block.y)
-			var clearance := block.z + radius
-			var away := pushed - block_at
-			var distance := away.length()
-
-			if distance >= clearance:
-				continue
-
-			var normal := away / distance if distance > 0.001 else Vector2.RIGHT
-			pushed = block_at + normal * clearance
-			hit = true
-
-		here = Vector2(
-			clampf(pushed.x, bounds.position.x + radius, bounds.end.x - radius),
-			clampf(pushed.y, bounds.position.y + radius, bounds.end.y - radius)
-		)
-
-		if not hit:
-			break
-
-	return here
+	return LayoutNative.nearest_clear(blocks, at, radius, bounds)
 
 
 func describe() -> Dictionary:

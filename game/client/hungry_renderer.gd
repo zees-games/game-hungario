@@ -3,6 +3,7 @@ extends Node2D
 
 const HungryBeacon := preload("hungry_beacon.gd")
 const HungryContent := preload("../hungry_content.gd")
+const HungryCrumbs := preload("hungry_crumbs.gd")
 const HungryContentSource := preload("hungry_content_source.gd")
 const HungryFalls := preload("hungry_falls.gd")
 const HungryField := preload("../hungry_field.gd")
@@ -501,25 +502,22 @@ func _draw_wall(bounds: Rect2) -> void:
 	draw_rect(bounds, Color(wall.r, wall.g, wall.b, 0.85), false, 2.0)
 
 
+var _crumbs := HungryCrumbs.new()
+
+
 func _draw_field(view: Rect2) -> void:
 	var field := world.field
-	for grid_id in world.arena.grid.query_rect(view):
+	var ids := world.arena.grid.query_rect(view)
+	_crumbs.look(field, ids)
+	for grid_id in ids:
 		if grid_id < HungryField.PIECE_ID_LIMIT:
 			continue
 
-		var at := field.position_of(grid_id)
 		var kind_id := HungryField.kind_of(grid_id)
-		# Food is nearly every slot: one hash gives the tier, the tier gives the radius.
 		if kind_id == HungryField.Kind.FOOD:
-			var tier := field.tier_of(grid_id)
-			var crumb := HungryContent.FOOD_TIER_RADIUS[tier]
-			var food := food_colours[tier]
-			# A halo on the top two tiers ONLY: a glow on every crumb is a thousand extra circles.
-			if tier >= 2:
-				draw_circle(at, crumb * 2.1, Color(food.r, food.g, food.b, 0.13))
-
-			draw_circle(at, crumb, food)
+			_crumbs.draw_next(self, field, grid_id, food_colours)
 			continue
+		var at := field.position_of(grid_id)
 		var radius := field.radius_of(grid_id)
 
 		match kind_id:

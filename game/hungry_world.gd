@@ -605,20 +605,7 @@ func wedged_depth(piece: HungryPiece, mass: float = -1.0) -> float:
 ## mass now if it is already wedged. Bisected, because growth is continuous and a piece in a
 ## room is not.
 func _mass_that_fits(piece: HungryPiece, wanted: float) -> float:
-	var now := piece.mass()
-	if wedged_depth(piece, wanted) <= WEDGED_DEPTH:
-		return wanted
-	if wedged_depth(piece, now) > WEDGED_DEPTH:
-		return now
-	var low := now
-	var high := wanted
-	for i in 12:
-		var mid := (low + high) * 0.5
-		if wedged_depth(piece, mid) <= WEDGED_DEPTH:
-			low = mid
-		else:
-			high = mid
-	return low
+	return _native_tick.mass_that_fits(self, piece, wanted, wedged_depth, WEDGED_DEPTH)
 
 
 ## `eject`: every wedged piece sheds what it cannot fit as food behind it, down to what
@@ -628,7 +615,7 @@ func _shed_outgrown() -> void:
 	if outgrown != Outgrown.EJECT or not is_authority or layout == null or layout.is_empty():
 		return
 
-	for piece: HungryPiece in _pieces.values():
+	for piece: HungryPiece in _native_tick.wedged(self, _pieces.values()):
 		if wedged_depth(piece) <= WEDGED_DEPTH or piece.mass() <= HungryContent.EJECT_MIN_MASS:
 			continue
 		# A pellet a tick for as long as it is wedged, not down to a size worked out once: a
@@ -1312,7 +1299,7 @@ func _delay_merge(parent: HungryPiece, child: HungryPiece) -> void:
 
 ## Merges a monster's own pieces back together once their delay has passed.
 func _resolve_merges() -> void:
-	for monster in monsters():
+	for monster in _native_tick.merging(self, monsters(), _tick):
 		if monster.piece_count() < 2:
 			continue
 
@@ -1525,11 +1512,12 @@ func _cull_blocked(ids: Array[int]) -> Array[int]:
 
 	var kept: Array[int] = []
 
-	for grid_id in ids:
-		if layout.blocked(field.position_of(grid_id), field.radius_of(grid_id)):
-			field.take(grid_id)
+	var answers := _native_tick.blocked(self, ids)
+	for i in ids.size():
+		if answers[i] == 1:
+			field.take(ids[i])
 		else:
-			kept.append(grid_id)
+			kept.append(ids[i])
 
 	return kept
 

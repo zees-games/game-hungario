@@ -2,6 +2,9 @@ extends GSNetInterest
 
 const HungryNetBridge := preload("hungry_net_bridge.gd")
 const HungryPieceNet := preload("hungry_piece_net.gd")
+const RELEVANT_HOOKS: PackedStringArray = ["_is_relevant"]
+const HungryInterest := preload("hungry_interest.gd")
+const LayoutNative := preload("../hungry_layout_native.gd")
 
 ## Who is told about which pieces.
 ##
@@ -33,6 +36,12 @@ const HungryPieceNet := preload("hungry_piece_net.gd")
 ## The world, for the centroid. Set by [HungryNetBridge].
 var bridge: HungryNetBridge = null
 
+## Every entity's place, owner and always-sent flag, read once a snapshot for [method _candidates].
+var _at := PackedVector2Array()
+var _owners := PackedInt32Array()
+var _always := PackedByteArray()
+var _native: Object = null
+
 
 func _init() -> void:
 	strategy_name = "hungry"
@@ -51,6 +60,34 @@ func _init() -> void:
 	# sixteen players that is about forty thousand `Rect2.has_point` calls a second, which
 	# is nothing next to the eating checks the same world already does every tick.
 	evaluation_interval_sec = 0.0
+
+
+func _prepare(all: Array[GSNetIdentity], _context: Dictionary) -> void:  # perf-lint: allow untyped_array gs-net's signature
+	_native = LayoutNative.ready(self, HungryInterest, RELEVANT_HOOKS)
+	if _native == null:
+		return
+	_at.resize(all.size())
+	_owners.resize(all.size())
+	_always.resize(all.size())
+	for i in all.size():
+		var at := all[i].world_position()
+		_at[i] = Vector2(at.x, at.y)
+		_owners[i] = all[i].owner_peer_id
+		_always[i] = 1 if all[i].always_relevant else 0
+
+
+## The entities in the peer's rectangle, its own and the always-sent, so the rest are never asked about. Null asks
+## about everybody.
+func _candidates(observer: GSNetIdentity, all: Array[GSNetIdentity], _context: Dictionary) -> Variant:  # perf-lint: allow untyped_array gs-net's signature
+	if _native == null or observer == null or bridge == null or all.size() != _at.size():
+		return null
+	var rect := view_rect(observer.owner_peer_id)
+	if rect.size == Vector2.ZERO:
+		return null
+	var out: Array[GSNetIdentity] = []  # perf-lint: allow alloc gs-net's pool, one a peer and snapshot
+	for i: int in _native.in_view(_at, _owners, _always, rect, observer.owner_peer_id):  # perf-lint: allow dynamic_call one call a peer and snapshot
+		out.append(all[i])
+	return out
 
 
 func _is_relevant(
