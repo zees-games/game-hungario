@@ -91,10 +91,7 @@ func _build() -> GSResult:
 	world.name = "World"
 	world.preset = HungryPreset.classic()
 	if _offline:
-		# The start menu's mode; a mode picked in the game since then wins.
-		var asked := HungryModes.start_mode()
-		if asked != &"" and not has_meta(MODE_PICKED):
-			offline_preset = asked
+		offline_preset = offline_preset if has_meta(MODE_PICKED) else HungryModes.start_mode(offline_preset)
 		# A subscribed pack map (solo only) is a layout of rocks over one of the game's presets.
 		workshop = HungryWorkshop.new()
 		workshop.follow()

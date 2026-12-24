@@ -69,8 +69,8 @@ static func reset() -> void:
 	_result = null
 
 
-## The mode the start menu chose, or empty. By path: a build with an older gs-game has no such choice.
-static func start_mode() -> StringName:
+## The mode the start menu chose, or [param fallback]. By path: a build with an older gs-game has no such choice.
+static func start_mode(fallback: StringName = &"") -> StringName:
 	var path := "res://addons/gs_game/runtime/gs_game_start_options.gd"
 	var mode: StringName = load(path).start_mode() if ResourceLoader.exists(path) else &""
-	return mode if IDS.has(mode) else &""
+	return mode if IDS.has(mode) else fallback
