@@ -440,7 +440,7 @@ func change_mode_offline(id: StringName) -> GSResult:
 	return GSResult.success(id)
 
 
-func _replace_with(id: StringName) -> void:
+func _replace_with(id: StringName) -> void:  # hot-script: runs when the player picks another mode
 	var parent := get_parent()
 	if parent == null:
 		return

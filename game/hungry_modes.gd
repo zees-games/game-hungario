@@ -70,6 +70,7 @@ static func reset() -> void:
 
 
 ## The mode the start menu chose, or [param fallback]. By path: a build with an older gs-game has no such choice.
+# hot-script: read when a match opens, never per tick
 static func start_mode(fallback: StringName = &"") -> StringName:
 	var path := "res://addons/gs_game/runtime/gs_game_start_options.gd"
 	var mode: StringName = load(path).start_mode() if ResourceLoader.exists(path) else &""
