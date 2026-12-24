@@ -42,6 +42,8 @@ const CHANNEL := "hungry.mode"
 ## world's tick has to happen inside gs-net's.
 @export var auto_start: bool = false
 
+static var _start_mode_read := false
+
 var world: HungryWorld = null
 
 
@@ -61,6 +63,11 @@ func build() -> GSResult:
 	if world != null:
 		return GSResult.success(world)
 
+	# The first mode of a server hosted from the start menu is the one chosen there; a later change is the server's.
+	if not _start_mode_read:
+		_start_mode_read = true
+		var asked := HungryModes.start_mode()
+		preset_id = asked if asked != &"" else preset_id
 	var preset := HungryModes.preset_for(preset_id)
 
 	world = HungryWorld.new()

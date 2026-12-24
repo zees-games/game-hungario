@@ -44,6 +44,8 @@ const BOARD_INTERVAL_SEC := 0.5
 ## is a whole game here (a server switches between them with `changegame`), so solo it is a
 ## fresh client on the new preset ([method change_mode_offline]).
 @export var offline_preset: StringName = &"classic"
+## Set on a client that replaced another one after a mode change on M.
+const MODE_PICKED := &"mode_picked"
 
 var world: HungryWorld = null
 var net: GSNetManager = null
