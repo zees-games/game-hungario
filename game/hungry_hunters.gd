@@ -477,6 +477,17 @@ func _keep_out_of_the_level() -> void:
 			body.global_position = clear
 
 
+var _tags: Dictionary[int, StringName] = {}
+
+## What gs-npc and the director call player [param id], spelled once: both ask for everybody every tick.
+# hot-script: one dictionary read a player
+func _tag(id: int) -> StringName:
+	if not _tags.has(id):
+		var tag := PLAYER_PREFIX + str(id)  # perf-lint: allow string_build once a player
+		_tags[id] = StringName(tag)  # perf-lint: allow alloc once a player
+	return _tags[id]
+
+
 ## Everybody a hunter might notice, as gs-npc's candidates.
 func _candidates() -> Array:
 	var out: Array = []
@@ -486,12 +497,10 @@ func _candidates() -> Array:
 			continue
 
 		out.append(GSNpcSenses.Candidate.new(
-			StringName("%s%d" % [PLAYER_PREFIX, monster.id]),
+			_tag(monster.id),
 			GSNpcInstance.to_plane(monster.centre()),
 			&"player",
-			# Loudness: a bigger monster is harder to miss. It is what makes a hunter
-			# notice the leader from across the arena and a newly spawned player not at
-			# all, which is the pacing this game wants and costs one number.
+			# Loudness: a hunter notices the leader from across the arena and a new player not at all.
 			clampf(monster.mass() / 4000.0, 0.0, 1.0)
 		))
 
@@ -505,11 +514,11 @@ func _report_stress() -> void:
 	for i in monsters.size():
 		var monster := monsters[i]
 		if not monster.alive or monster.piece_count() == 0:
-			director.forget_player(StringName("%s%d" % [PLAYER_PREFIX, monster.id]))
+			director.forget_player(_tag(monster.id))
 			continue
 
 		director.report_player(
-			StringName("%s%d" % [PLAYER_PREFIX, monster.id]),
+			_tag(monster.id),
 			GSNpcInstance.to_plane(monster.centre()),
 			pressures[i] if not pressures.is_empty() else _pressure_on(monster)
 		)

@@ -505,17 +505,19 @@ func _draw_wall(bounds: Rect2) -> void:
 var _crumbs := HungryCrumbs.new()
 
 
+# native-twin: GSSimHungerLevel.draw_scatter
 func _draw_field(view: Rect2) -> void:
 	var field := world.field
 	var ids := world.arena.grid.query_rect(view)
-	_crumbs.look(field, ids)
+	var crumbs_drawn := _crumbs.look(self, field, ids, food_colours)
 	for grid_id in ids:
 		if grid_id < HungryField.PIECE_ID_LIMIT:
 			continue
 
 		var kind_id := HungryField.kind_of(grid_id)
 		if kind_id == HungryField.Kind.FOOD:
-			_crumbs.draw_next(self, field, grid_id, food_colours)
+			if not crumbs_drawn:
+				_crumbs.draw_next(self, field, grid_id, food_colours)
 			continue
 		var at := field.position_of(grid_id)
 		var radius := field.radius_of(grid_id)
