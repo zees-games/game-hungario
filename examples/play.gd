@@ -62,7 +62,12 @@ func _ready() -> void:
 
 	var wanted := _wanted_address()
 
-	if "--offline" in OS.get_cmdline_user_args():
+	if link != null:
+		# The start menu's session joined already and set the link.
+		_menu.hide()
+		_spawn_client(false)
+	elif "--offline" in OS.get_cmdline_user_args() or OS.has_environment("GS_START_OPTIONS"):
+		# The variable: Play Solo on the start menu.
 		_play_offline()
 	elif wanted != "":
 		_address.text = wanted
