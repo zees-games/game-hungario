@@ -12,11 +12,16 @@ const IDS: Array[StringName] = [&"classic", &"frenzy", &"gauntlet", &"warrens", 
 
 static var binders := {}
 static var _result: GSResult = null
+## The start menu's choice the modes were loaded with. A second game in the same process may bring another one.
+static var _choice := ""
 
 
+# hot-script: runs when a mode is built, never per tick
 static func load_all() -> void:
-	if _result != null:
+	var choice := OS.get_environment("GS_START_OPTIONS")
+	if _result != null and (choice == "" or choice == _choice):
 		return
+	_choice = choice
 	_result = GSResult.success(null)
 	for id in IDS:
 		var raw := HungryPreset.for_id(id)

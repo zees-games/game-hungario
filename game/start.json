@@ -5,6 +5,7 @@
 	"server_scene": "res://game/modes/classic.tscn",
 	"module": "res://game/hungry_module.gd",
 	"max_players": 32,
+	"bots": 6,
 	"modes": [
 		{"id": "classic", "name": "Classic", "detail": "The square arena."},
 		{"id": "frenzy", "name": "Frenzy", "detail": "Small and fast."},
@@ -16,7 +17,29 @@
 		{"id": "feast", "name": "Feast", "detail": "Food everywhere, a long round to the top."}
 	],
 	"options": [
-		{"key": "bot_difficulty", "label": "Bot difficulty", "type": "choice", "default": "medium", "choices": [{"value": "easy", "label": "Easy"}, {"value": "medium", "label": "Medium"}, {"value": "hard", "label": "Hard"}, {"value": "nightmare", "label": "Nightmare"}]}
-	],
-	"bots": 6
+		{"key": "bot_difficulty", "label": "Bot difficulty", "type": "choice", "default": "medium", "choices": [{"value": "easy", "label": "Easy"}, {"value": "medium", "label": "Medium"}, {"value": "hard", "label": "Hard"}, {"value": "nightmare", "label": "Nightmare"}]},
+		{"key": "hungry_mode_classic_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 900, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["classic"]},
+		{"key": "hungry_mode_classic_win_mass", "label": "Mass to win", "type": "int", "default": 2400, "min": 50, "max": 100000, "step": 50, "modes": ["classic"]},
+		{"key": "hungry_mode_frenzy_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 300, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["frenzy"]},
+		{"key": "hungry_mode_frenzy_win_mass", "label": "Mass to win", "type": "int", "default": 900, "min": 50, "max": 100000, "step": 50, "modes": ["frenzy"]},
+		{"key": "hungry_mode_gauntlet_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 300, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["gauntlet"]},
+		{"key": "hungry_mode_gauntlet_win_mass", "label": "Mass to win", "type": "int", "default": 900, "min": 50, "max": 100000, "step": 50, "modes": ["gauntlet"]},
+		{"key": "hungry_mode_warrens_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 360, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["warrens"]},
+		{"key": "hungry_mode_warrens_win_mass", "label": "Mass to win", "type": "int", "default": 1600, "min": 50, "max": 100000, "step": 50, "modes": ["warrens"]},
+		{"key": "hungry_mode_reef_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 420, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["reef"]},
+		{"key": "hungry_mode_reef_win_mass", "label": "Mass to win", "type": "int", "default": 1500, "min": 50, "max": 100000, "step": 50, "modes": ["reef"]},
+		{"key": "hungry_mode_shallows_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 420, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["shallows"]},
+		{"key": "hungry_mode_shallows_win_mass", "label": "Mass to win", "type": "int", "default": 1500, "min": 50, "max": 100000, "step": 50, "modes": ["shallows"]},
+		{"key": "hungry_mode_famine_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 300, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["famine"]},
+		{"key": "hungry_mode_famine_win_mass", "label": "Mass to win", "type": "int", "default": 700, "min": 50, "max": 100000, "step": 50, "modes": ["famine"]},
+		{"key": "hungry_mode_feast_time_limit_sec", "label": "Round length (seconds)", "type": "int", "default": 480, "min": 0, "max": 7200, "step": 10, "description": "0 = no limit.", "modes": ["feast"]},
+		{"key": "hungry_mode_feast_win_mass", "label": "Mass to win", "type": "int", "default": 2000, "min": 50, "max": 100000, "step": 50, "modes": ["feast"]},
+		{"key": "hungry_respawn_delay_sec", "label": "Respawn after (seconds)", "type": "float", "default": 3, "min": 0, "max": 60, "step": 0.5},
+		{"key": "hungry_spawn_protection_sec", "label": "Protection after a spawn (seconds)", "type": "float", "default": 3, "min": 0, "max": 60, "step": 0.5},
+		{"key": "hungry_max_pieces", "label": "Most pieces", "type": "int", "default": 16, "min": 0, "max": 64, "step": 1, "description": "How far one player can split. 0 = no limit."},
+		{"key": "hungry_fruit_effect_sec", "label": "Fruit effects last (seconds)", "type": "float", "default": 8, "min": 0.5, "max": 120, "step": 0.5},
+		{"key": "hungry_hunters_on", "label": "Hunters", "type": "bool", "default": false, "description": "Computer monsters that chase players.", "only": "host"},
+		{"key": "hungry_hazards_count", "label": "Extra rocks", "type": "int", "default": 0, "min": 0, "max": 64, "step": 1, "only": "host"},
+		{"key": "hungry_intermission_sec", "label": "Time between rounds (seconds)", "type": "int", "default": 8, "min": 0, "max": 120, "step": 1, "only": "host"}
+	]
 }
