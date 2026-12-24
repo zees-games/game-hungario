@@ -112,6 +112,8 @@ var player_stack: HungryPlayerStack = null
 
 ## player id -> [HungryMonster].
 var _monsters: Dictionary = {}
+## What [method monsters] hands out; null after a join or a leave, never edited, so a walk in progress keeps its own.
+var _roster: Variant = null
 
 ## piece id -> [HungryPiece]. Every live piece in the world.
 var _pieces: Dictionary = {}
@@ -388,11 +390,13 @@ func add_player(id: int, display_name: String) -> GSResult:
 	var monster := HungryMonster.make(id, display_name)
 	monster.predicted = predicted
 	_monsters[id] = monster
+	_roster = null
 
 	var added := match_node.add_player(str(id), display_name, _tick)
 
 	if not added.ok:
 		_monsters.erase(id)
+		_roster = null
 		return added
 
 	if player_stack != null:
@@ -417,16 +421,20 @@ func remove_player(id: int) -> void:
 
 	match_node.remove_player(str(id))
 	_monsters.erase(id)
+	_roster = null
 
 
 func monster_for(id: int) -> HungryMonster:
 	return _monsters.get(id)
 
 
+## Everybody here, in joining order. Shared until somebody joins or leaves: read it, do not edit it.
 func monsters() -> Array[HungryMonster]:
-	var out: Array[HungryMonster] = []
-	out.assign(_monsters.values())
-	return out
+	if _roster == null:
+		var out: Array[HungryMonster] = []
+		out.assign(_monsters.values())
+		_roster = out
+	return _roster
 
 
 func player_ids() -> Array[int]:
