@@ -105,12 +105,7 @@ func _initialize() -> void:
 	if workshop:
 		preset = _workshop_preset()
 
-	_world = HungryWorld.new()
-	_world.name = "World"
-	_world.preset = preset
-	_world.register_service = false
-	_world.world_seed = 20260913
-	root.add_child(_world)
+	_add_world(preset)
 
 	var built := _world.setup()
 
@@ -135,6 +130,15 @@ func _initialize() -> void:
 	else:
 		_shots = _plan_readme(wanted, tag, preset) if readme else _plan_shots(wanted, tag, preset, fx, ballot, admin)
 	print("renderer: %s | %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
+
+
+func _add_world(preset: HungryPreset) -> void:
+	_world = HungryWorld.new()
+	_world.name = "World"
+	_world.preset = preset
+	_world.register_service = false
+	_world.world_seed = 20260913
+	root.add_child(_world)
 
 
 ## The avatar shot (`--avatar`): the player's rider close up, among a few other monsters,
