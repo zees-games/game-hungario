@@ -7,14 +7,14 @@
 	"max_players": 32,
 	"bots": 6,
 	"modes": [
-		{"id": "classic", "name": "Classic", "detail": "The square arena."},
-		{"id": "frenzy", "name": "Frenzy", "detail": "Small and fast."},
-		{"id": "gauntlet", "name": "Gauntlet", "detail": "A long narrow corridor."},
-		{"id": "warrens", "name": "Warrens", "detail": "Rocks and refuges."},
-		{"id": "reef", "name": "Reef", "detail": "A wall with four channels."},
-		{"id": "shallows", "name": "Shallows", "detail": "Posts whose gaps narrow toward the middle."},
-		{"id": "famine", "name": "Famine", "detail": "Scarce food, plenty of peppers and items."},
-		{"id": "feast", "name": "Feast", "detail": "Food everywhere, a long round to the top."}
+		{"id": "classic", "name": "Classic", "detail": "The square arena.", "image": "res://game/map_previews/classic.png"},
+		{"id": "frenzy", "name": "Frenzy", "detail": "Small and fast.", "image": "res://game/map_previews/frenzy.png"},
+		{"id": "gauntlet", "name": "Gauntlet", "detail": "A long narrow corridor.", "image": "res://game/map_previews/gauntlet.png"},
+		{"id": "warrens", "name": "Warrens", "detail": "Rocks and refuges.", "image": "res://game/map_previews/warrens.png"},
+		{"id": "reef", "name": "Reef", "detail": "A wall with four channels.", "image": "res://game/map_previews/reef.png"},
+		{"id": "shallows", "name": "Shallows", "detail": "Posts whose gaps narrow toward the middle.", "image": "res://game/map_previews/shallows.png"},
+		{"id": "famine", "name": "Famine", "detail": "Scarce food, plenty of peppers and items.", "image": "res://game/map_previews/famine.png"},
+		{"id": "feast", "name": "Feast", "detail": "Food everywhere, a long round to the top.", "image": "res://game/map_previews/feast.png"}
 	],
 	"options": [
 		{"key": "bot_difficulty", "label": "Bot difficulty", "type": "choice", "default": "medium", "choices": [{"value": "easy", "label": "Easy"}, {"value": "medium", "label": "Medium"}, {"value": "hard", "label": "Hard"}, {"value": "nightmare", "label": "Nightmare"}]},
