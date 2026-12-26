@@ -1,0 +1,13 @@
+{
+	"default": "alpha",
+	"maps": {
+		"classic": "beta",
+		"famine": "beta",
+		"feast": "beta",
+		"frenzy": "beta",
+		"gauntlet": "beta",
+		"reef": "beta",
+		"shallows": "beta",
+		"warrens": "beta"
+	}
+}
