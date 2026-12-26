@@ -1,5 +1,6 @@
 {
 	"default": "alpha",
+	"prefix": "hungry_",
 	"maps": {
 		"classic": "beta",
 		"famine": "beta",
