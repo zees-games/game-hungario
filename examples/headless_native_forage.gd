@@ -1,6 +1,7 @@
 extends GSGameCheckSuite
 
 const HungryBot := preload("../game/hungry_bot.gd")
+const HungryMonster := preload("../game/hungry_monster.gd")
 const HungryGrid := preload("../game/hungry_grid.gd")
 const HungryPreset := preload("../game/hungry_preset.gd")
 const HungryWorld := preload("../game/hungry_world.gd")
@@ -11,8 +12,8 @@ const HungryWorldNative := preload("../game/hungry_world_native.gd")
 ## What is compared: docs/comment-notes.md.
 
 const PRESETS := [&"classic", &"frenzy", &"gauntlet", &"warrens", &"reef", &"shallows", &"famine", &"feast"]
-const SECTIONS := 5
-const CHECKS := 13
+const SECTIONS := 6
+const CHECKS := 14
 const TICK_RATE := 60
 const SEED := 9157
 const BOTS := 12
@@ -46,6 +47,7 @@ func _run() -> void:
 	_section_presets()
 	_section_lockstep()
 	_section_verify()
+	_section_batch()
 	_section_cost()
 	_report_sections(_entered, _finished, SECTIONS, CHECKS)
 
@@ -170,6 +172,43 @@ func _section_verify() -> void:
 	_check(HungryBot.forage_checked > LIVE_TICKS, "the bots looked", "%d asks" % HungryBot.forage_checked)
 	_check(HungryBot.forage_differ == 0, "no live ask differed", "%d of %d" % [HungryBot.forage_differ, HungryBot.forage_checked])
 	print("  %d live asks checked, %d differed" % [HungryBot.forage_checked, HungryBot.forage_differ])
+	_finished += 1
+
+
+func _section_batch() -> void:
+	_entered += 1
+	print("commands_for (one native ask for every bot) against command_for, tick for tick")
+	var asked := 0
+	var throwing := 0
+	var differ := ""
+	for id: StringName in [&"classic", &"frenzy"]:
+		var world := _world(id)
+		for tick in range(LOCKSTEP_TICKS):
+			var monsters: Array[HungryMonster] = []
+			monsters.assign(world.monsters())
+			# Armed, so the throw and its error are compared too.
+			for at in range(0, monsters.size(), 2):
+				if monsters[at].carried.is_empty():
+					monsters[at].carried.append(&"pepper")
+			var batched := HungryBot.commands_for(world, monsters, tick)
+			var cmds := _commands(world, tick)
+			var got := {}
+			for i in monsters.size():
+				got[monsters[i].id] = batched[i]
+				asked += 1
+				if batched[i].buttons & GS2DCommand.BUTTON_ACTION != 0:
+					throwing += 1
+			if differ == "" and not _same_commands(got, cmds):
+				differ = "%s tick %d" % [id, tick]
+			world.tick(cmds)
+		_drop(world)
+	if not GSSim.has(&"hunger_bot"):
+		print("  no hunger_bot in this library: both sides are the script")
+	# The library in CI may be older than the class; then both sides are the script.
+	var native := not GSSim.has(&"hunger_bot") or HungryBot._batch != null
+	_check(differ == "" and asked > LOCKSTEP_TICKS and throwing > 0 and native, \
+			"every batched command is the same", "%s (%d asks, %d throws)" % [differ, asked, throwing])
+	print("  %d asks, %d throws, hunger_bot %s" % [asked, throwing, GSSim.has(&"hunger_bot")])
 	_finished += 1
 
 

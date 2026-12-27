@@ -704,11 +704,7 @@ func _tick_offline(_delta: float) -> void:
 
 	var commands: Dictionary = {1: _sample()}
 
-	for id in _bots:
-		var monster := world.monster_for(id)
-
-		if monster != null:
-			commands[id] = HungryBot.command_for(world, monster, _tick)
+	commands.merge(HungryBot.commands_by_id(world, PackedInt64Array(_bots), _tick), true)
 
 	world.tick(commands)
 

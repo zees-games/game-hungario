@@ -52,6 +52,95 @@ const SPLIT_REACH := 3.2
 const THROW_REACH := 700.0
 
 
+## gs-sim's `GSSimHungerBot`, made on the first batched ask.
+static var _batch: Object = null
+
+
+## [method commands_for] by id, for each of [param ids] that has a monster in [param world].
+# hot-script: hands the bots to the one native GSSimHungerBot.fill, replacing each caller's loop
+static func commands_by_id(
+	world: HungryWorld, ids: PackedInt64Array, tick: int
+) -> Dictionary[int, GS2DCommand]:
+	var found := PackedInt64Array()
+	var monsters: Array[HungryMonster] = []
+
+	for id in ids:
+		var monster := world.monster_for(id)
+
+		if monster != null:
+			found.append(id)
+			monsters.append(monster)
+
+	var wants := commands_for(world, monsters, tick)
+	var commands: Dictionary[int, GS2DCommand] = {}  # perf-lint: allow alloc the result, one per tick in place of each caller's
+
+	for i in found.size():
+		commands[found[i]] = wants[i]
+
+	return commands
+
+
+## The command each of [param monsters] wants this tick, in their order; a null or dead one
+## gets an empty command. With gs-sim's `hunger_bot` and the grid's kernel judging, one native
+## call looks and decides for every bot; otherwise, or with [method GS2DMassRules.can_split]
+## overridden, each asks [method command_for].
+static func commands_for(
+	world: HungryWorld,
+	monsters: Array[HungryMonster],
+	tick: int
+) -> Array[GS2DCommand]:
+	var commands: Array[GS2DCommand] = []
+
+	for _monster in monsters:
+		commands.append(GS2DCommand.new())
+
+	if _fill_native(world, monsters, tick, commands):
+		return commands
+
+	for i in monsters.size():
+		commands[i] = command_for(world, monsters[i], tick)
+
+	return commands
+
+
+static func _fill_native(
+	world: HungryWorld,
+	monsters: Array[HungryMonster],
+	tick: int,
+	commands: Array[GS2DCommand]
+) -> bool:
+	if world == null or not native_forage or not native_judge or forage_verify \
+			or not GSSim.has(&"hunger_bot"):
+		return false
+
+	var grid := world.arena.grid as HungryGrid
+
+	if grid == null or grid.native() == null or not grid.judges:
+		return false
+
+	var rules := world.tunables.mass_rules
+
+	if GSNativeHooks.overridden(rules, GS2DMassRules, ["can_split"], "hunger_bot"):
+		return false
+
+	if _batch == null:
+		_batch = ClassDB.instantiate(&"GSSimHungerBot")
+
+	var skill := GSBotSettings.of(world).profile
+
+	return _batch.fill(  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		grid.native(), monsters, world._pieces, commands, world.arena.bounds, tick,
+		PackedFloat64Array([
+			SIGHT * skill.sight / _medium.sight,
+			FLEE_MARGIN * clampf(_medium.reaction / maxf(skill.reaction, 0.05), 0.25, 3.0),
+			SPLIT_REACH, THROW_REACH, FEAR_RATIO, rules.eat_ratio,
+			rules.min_split_mass, rules.max_pieces, skill.aim_floor, skill.aim_error,
+			HungryContent.MAX_CARRIED, HungryNetCommand.MAX_REACH,
+			GS2DCommand.BUTTON_SPLIT, GS2DCommand.BUTTON_ACTION,
+		])
+	)
+
+
 ## The command this bot wants this tick.
 static func command_for(
 	world: HungryWorld,

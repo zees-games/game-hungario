@@ -521,15 +521,10 @@ func _drive_bots() -> void:
 			taken.append(someone.display_name)
 	var _kept := _roster.keep(wanted, _bots.keys(), _add_bot, _remove_bot, taken)
 
-	for bot_id in _bots.keys():
-		var monster := world.monster_for(int(bot_id))
+	var wants := HungryBot.commands_by_id(world, PackedInt64Array(_bots.keys()), tick)
 
-		if monster == null:
-			continue
-
-		hbridge.note_command(
-			int(bot_id), HungryBot.command_for(world, monster, tick)
-		)
+	for bot_id in wants:
+		hbridge.note_command(int(bot_id), wants[bot_id])
 
 func _remove_bot(doomed: Variant) -> void:
 	world.remove_player(int(doomed))
