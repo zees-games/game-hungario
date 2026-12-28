@@ -12,8 +12,8 @@
 # bootstrap fetches the release zip into addons/gs_net/native/bin and export copies it beside the exe (gs-bootstrap: bootstrap-natives).
 # bootstrap-natives: gs-net v0.1.55 native/bin
 /addons/gs_net
-# gs-sim: optional native library (snapshot codec); without its built library the GDScript twins run.
-# bootstrap-natives: gs-sim v0.2.55
+# gs-sim: optional native library (snapshot codec); gameplay needs it (rust-all: API level 255, newer than v0.2.73; bump the pin when released).
+# bootstrap-natives: gs-sim v0.2.73
 /addons/gs_sim
 /addons/gs_server
 /addons/gs_match
