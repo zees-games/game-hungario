@@ -88,11 +88,10 @@ func _wander(ctx: GSNpcAiContext) -> void:
 	# Wandered, not re-rolled. A direction chosen fresh every tick is Brownian motion: it
 	# averages to standing still, and a hunter that never goes anywhere is one players
 	# never meet.
-	_wander_angle = GSNpcAiSteering.wander(
-		_wander_angle, 0.5, npc.seed + int(ctx.now * 4.0)
-	)
+	var next: PackedFloat64Array = GSNpcAiSteering.native().wander(_wander_angle, 0.5, npc.seed + int(ctx.now * 4.0))
+	_wander_angle = next[0]
 
-	var heading := GSNpcAiSteering.angle_to_direction(_wander_angle)
+	var heading := Vector3(next[1], 0.0, next[2])
 	var here := npc.position()
 
 	# Turned back at the wall rather than clamped there. A hunter pressed against an edge
@@ -100,7 +99,7 @@ func _wander(ctx: GSNpcAiContext) -> void:
 	# corners would collect every hunter on the server.
 	if _link() != null and _link().has_method(&"is_near_edge"):
 		if bool(_link().call(&"is_near_edge", GSNpcInstance.from_plane(here))):
-			heading = GSNpcAiSteering.seek(here, Vector3.ZERO)
+			heading = Vector3(-here.x, 0.0, -here.z).normalized()
 			_wander_angle = atan2(heading.z, heading.x)
 
 	# Slower than a chase, because a hunter that patrols at full speed is one nobody can
@@ -128,7 +127,7 @@ func _flee(ctx: GSNpcAiContext) -> void:
 		return
 
 	var here := npc.position()
-	steer_toward(here + GSNpcAiSteering.flee(here, threat) * 200.0, speed * 1.1, ctx.delta)
+	steer_toward(here + Vector3(here.x - threat.x, 0.0, here.z - threat.z).normalized() * 200.0, speed * 1.1, ctx.delta)
 
 
 # --- Conditions ------------------------------------------------------------
