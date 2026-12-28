@@ -2,6 +2,5 @@
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 game/client/hungry_client.gd::_replace_with::unported_gdscript	15
 game/client/hungry_crumbs.gd::look::unported_gdscript	18
-game/client/hungry_renderer.gd::_draw_field::unported_gdscript	27
 game/hungry_hunters.gd::_tag::unported_gdscript	4
 game/hungry_modes.gd::start_mode::unported_gdscript	3

@@ -1,7 +1,6 @@
 @tool
 extends Node2D
 
-const HungryBeacon := preload("hungry_beacon.gd")
 const HungryContent := preload("../hungry_content.gd")
 const HungryCrumbs := preload("hungry_crumbs.gd")
 const HungryContentSource := preload("hungry_content_source.gd")
@@ -36,9 +35,6 @@ const HungryWorld := preload("../hungry_world.gd")
 ## A beacon on [param player_id] sent out a ripple from [param at]: once a second while it
 ## is on, and once the moment it comes on. The client plays the ping here.
 signal beacon_pulsed(player_id: int, at: Vector2)
-
-## A hazard's effects in the order gs-sim's canvas numbers them; any other, -1, is drawn as a plain block.
-const HAZARD_LOOKS: Array[StringName] = [&"block", &"burst", &"lure"]
 
 ## Extra world units drawn beyond the camera rectangle, so nothing pops in at the edge.
 const CULL_MARGIN := 120.0
@@ -96,7 +92,7 @@ var falls: HungryFalls = null
 ## What is in the arena besides the players. Read, never written — a renderer that nudged
 ## one would be a renderer fighting the simulation, and the symptom is a stutter nobody
 ## can locate.
-## An administrator's beacons, one per beaconed monster, keyed by player id. Built and
+## An administrator's beacons: seconds into the current ripple, by player id. Built and
 ## dropped by [method present_beacons] as the replicated flag comes and goes.
 var _beacons: Dictionary = {}
 
@@ -153,9 +149,7 @@ func _ready() -> void:
 	falls.rider_fn = func(id: int) -> Node2D:
 		var rider: Node2D = _riders.get(id)
 		return rider if rider != null and is_instance_valid(rider) else null
-	falls.alive_fn = func(id: int) -> bool:
-		var monster := world.monster_for(id) if world != null else null
-		return monster != null and monster.alive and monster.piece_count() > 0
+	falls.world = world
 	falls.colour_fn = func(id: int) -> Color:
 		var monster := world.monster_for(id) if world != null else null
 		return monster.colour if monster != null else Color.WHITE
@@ -176,32 +170,17 @@ func _process(delta: float) -> void:
 ##
 ## Returns how many pinged this frame. Public so a check can step it.
 func present_beacons(delta: float) -> int:
-	if world == null:
+	var native := _native()
+	if world == null or native == null:
 		return 0
 
-	var pinged := 0
-	var seen := {}
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	var pinged: PackedInt64Array = native.call(&"beacons_advance", world.monsters(), _beacons, delta)
+	# perf-lint: allow emit_in_loop (a ripple a second per beacon)
+	for id in pinged:
+		beacon_pulsed.emit(id, world.monster_for(id).centre())
 
-	for monster in world.monsters():
-		if not monster.beacon or not monster.alive or monster.piece_count() == 0:
-			continue
-
-		seen[monster.id] = true
-		var beacon: HungryBeacon = _beacons.get(monster.id)
-
-		if beacon == null:
-			beacon = HungryBeacon.new()
-			_beacons[monster.id] = beacon
-
-		if beacon.advance(delta):
-			pinged += 1
-			beacon_pulsed.emit(monster.id, monster.centre())
-
-	for id: Variant in _beacons.keys():
-		if not seen.has(id):
-			_beacons.erase(id)
-
-	return pinged
+	return pinged.size()
 
 
 ## How many beacons are being drawn, for a check.
@@ -213,6 +192,8 @@ func bind(p_world: HungryWorld, p_camera: Camera2D, p_player_id: int) -> void:
 	if world != null and world.piece_destroyed.is_connected(_on_piece_destroyed):
 		world.piece_destroyed.disconnect(_on_piece_destroyed)
 	world = p_world
+	if falls != null:
+		falls.world = p_world
 	# Every piece that leaves, remembered for a moment: the eaten one is gone from the world
 	# a message before the death that says whose last it was.
 	if world != null:
@@ -263,12 +244,12 @@ func _draw() -> void:
 	_alpha = HungryPiece.frame_alpha(render_clock)
 	_draw_ground(native, view)
 	_draw_layout(native, view)
-	_draw_field(view)
+	_draw_field(native, view)
 	_draw_hazards(native, view)
 	_draw_hunters(native, view)
-	_draw_projectiles()
+	_draw_projectiles(native)
 	_draw_monsters(native, view)
-	_draw_beacons(view)
+	_draw_beacons(native, view)
 
 
 ## gs-sim's [code]GSSimHungerCanvas[/code]: one call a layer. There is no script twin; without gs-sim nothing is drawn
@@ -309,17 +290,8 @@ func _draw_layout(native: Object, view: Rect2) -> void:
 func _draw_hazards(native: Object, view: Rect2) -> void:
 	if hazards == null:
 		return
-	var places := PackedVector3Array()
-	var effects := PackedInt64Array()
-	var colours := PackedColorArray()
-	for placement: Dictionary in hazards.placements().values():
-		var def: GSPropDef = placement["def"]
-		var at: Vector2 = placement["at"]
-		places.append(Vector3(at.x, at.y, HungryHazards.radius_of(def)))
-		effects.append(HAZARD_LOOKS.find(HungryHazards.effect_of(def)))
-		colours.append(HungryHazards.colour_of(def))
 	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
-	native.call(&"hazards", self, view, places, effects, colours)
+	native.call(&"hazards", self, view, hazards.placements())
 
 
 ## The NPC monsters. Drawn like a piece, because they are one to a player's eye — and the
@@ -349,49 +321,30 @@ func _draw_ground(native: Object, view: Rect2) -> void:
 var _crumbs := HungryCrumbs.new()
 
 
-func _draw_field(view: Rect2) -> void:
+## The radii and colours gs-sim's canvas draws the field's drops with, built at the first drawn frame.
+var _item_radii := PackedFloat64Array()
+var _item_tints: Dictionary = {}
+
+
+func _draw_field(native: Object, view: Rect2) -> void:
 	var field := world.field
 	var ids := world.arena.grid.query_rect(view)
 	_crumbs.draw(self, field, ids, food_colours)
-	for grid_id in ids:
-		if grid_id < HungryField.PIECE_ID_LIMIT:
-			continue
-
-		var kind_id := HungryField.kind_of(grid_id)
-		if kind_id == HungryField.Kind.FOOD:
-			continue
-		var at := field.position_of(grid_id)
-		var radius := field.radius_of(grid_id)
-
-		match kind_id:
-			HungryField.Kind.PLANTED:
-				draw_circle(at, radius, planted_colour)
-			HungryField.Kind.FRUIT:
-				var kind := int(field.fruit_kind_of(grid_id))
-				var colour := HungryContent.FRUIT_COLOURS[kind]
-				draw_circle(at, radius * 2.6, Color(colour.r, colour.g, colour.b, 0.16))
-				draw_circle(at, radius, colour)
-				# A ring, so a fruit is never mistaken for a large piece of food. Being
-				# able to tell them apart at a glance is the whole value of a rare thing.
-				draw_arc(at, radius + 5.0, 0.0, TAU, 24, colour, 2.0)
-			HungryField.Kind.ITEM:
-				var item := field.item_id_of(grid_id)
-				var tint := HungryContent.item_colour(item)
-				draw_rect(Rect2(at - Vector2(radius, radius) * 0.7, Vector2(radius, radius) * 1.4), tint)
-				draw_arc(at, radius, 0.0, TAU, 20, tint.lightened(0.3), 2.0)
+	if _item_radii.is_empty():
+		_item_radii = PackedFloat64Array([HungryContent.FRUIT_RADIUS, HungryContent.ITEM_RADIUS])
+		_item_radii.append_array(PackedFloat64Array(HungryContent.FOOD_TIER_RADIUS))
+		for item: StringName in HungryContent.ITEM_IDS:
+			_item_tints[item] = HungryContent.item_colour(item)
+	var colours := PackedColorArray([planted_colour])
+	colours.append_array(PackedColorArray(HungryContent.FRUIT_COLOURS))
+	colours.append_array(PackedColorArray(HungryContent.ITEM_COLOURS))
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(&"field_items", self, field, PackedInt64Array(ids), _item_radii, colours)
 
 
-func _draw_projectiles() -> void:
-	var tick := world.current_tick()
-
-	for shot in world.projectiles():
-		var at := shot.position_at(tick, world.tick_rate)
-		var tint := HungryContent.item_colour(shot.item)
-
-		# A short tail rather than a dot: a projectile crossing the screen in a second is
-		# hard to see coming, and which way it is going is the only thing that matters.
-		draw_line(at - shot.direction * 26.0, at, Color(tint.r, tint.g, tint.b, 0.6), 4.0)
-		draw_circle(at, HungryContent.THROW_RADIUS, tint)
+func _draw_projectiles(native: Object) -> void:
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(&"projectiles", self, world, _item_tints, HungryContent.THROW_SPEED, HungryContent.THROW_RADIUS)
 
 
 func _draw_monsters(native: Object, view: Rect2) -> void:
@@ -402,57 +355,35 @@ func _draw_monsters(native: Object, view: Rect2) -> void:
 		&"monsters", self, view, monsters, local_player_id, _alpha, all_simulated_here, _eat_ratio(), rings,
 		_font if show_names else null
 	)
-	for i in range(0, riders.size(), 4):
-		_place_rider(monsters[int(riders[i])], Vector2(riders[i + 1], riders[i + 2]), riders[i + 3])
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	var changed: PackedInt64Array = native.call(&"riders", monsters, riders, _riders)
+	for i in changed:
+		_dress_rider(monsters[int(riders[i])], Vector2(riders[i + 1], riders[i + 2]), riders[i + 3])
 
 
 ## Every beacon: a ring round the monster when it is anywhere near the screen, and a
 ## pointer at the screen's edge when it is not. See [HungryBeacon].
-func _draw_beacons(view: Rect2) -> void:
+func _draw_beacons(native: Object, view: Rect2) -> void:
 	if _beacons.is_empty():
 		return
 
-	var visible := _visible()
 	var px := 1.0 / maxf(absf(camera.zoom.x), 0.001) if camera != null else 1.0
-
-	for id: Variant in _beacons:
-		var monster := world.monster_for(int(id))
-
-		if monster == null or not monster.alive or monster.piece_count() == 0:
-			continue
-
-		var beacon: HungryBeacon = _beacons[id]
-		var centre := monster.centre()
-		var radius := monster.spread_radius()
-
-		if view.grow(radius * HungryBeacon.RIPPLE_SCALE + HungryBeacon.MARGIN * 3.0).has_point(centre):
-			beacon.draw_ring(self, centre, radius)
-
-		# Not on this player's own beacon: they are in the middle of their own screen, and
-		# a pointer never has anywhere to point when the camera is following them.
-		if int(id) != local_player_id:
-			var _drew := beacon.draw_pointer(self, visible, centre, px)
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(&"beacons", self, view, _visible(), _beacons, world.monsters(), local_player_id, px)
 
 
-## Keeps one rider node per player, on the piece the flags say carries it.
-func _place_rider(monster: HungryMonster, at: Vector2, radius: float) -> void:
-
+## Builds, dresses or resizes one player's rider: only when gs-sim says it is new or its avatar or size changed.
+func _dress_rider(monster: HungryMonster, at: Vector2, radius: float) -> void:
 	var rider: HungryRider = _riders.get(monster.id)
 
 	if rider == null:
 		rider = HungryRider.make(_schema(), _catalogue())
 		_riders[monster.id] = rider
 		add_child(rider)
+		rider.position = at
 
 	rider.wear(monster.avatar)
-	# Alive again after a fall moved, turned, shrank or hid it ([HungryFall]).
-	rider.visible = true
-	rider.rotation = 0.0
-	rider.scale = Vector2.ONE
-	rider.modulate = Color.WHITE
-	rider.position = at
 	rider.resize(clampf(radius * 0.55, 10.0, 90.0))
-	rider.animate()
 
 
 ## The rider schema and catalogue, shared across every rider.

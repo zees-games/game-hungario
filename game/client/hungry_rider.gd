@@ -162,44 +162,6 @@ func play_action(id: StringName, loop: bool, elapsed: float) -> bool:
 	return true
 
 
-## Moves the rider for the action being played. Called after the renderer has set the resting
-## position, rotation and scale, so it only ever offsets them.
-func animate() -> void:
-	queue_redraw()
-
-	if action == &"":
-		return
-
-	var t := float(Time.get_ticks_msec() - _action_at_msec) / 1000.0
-
-	if t >= _action_sec:
-		action = &""
-		return
-
-	var unit := maxf(4.0, scale_radius)
-	var wave := sin(t * TAU * 2.0)
-
-	match action:
-		&"cheer":
-			position.y -= absf(wave) * unit * 0.8
-		&"dance":
-			rotation = wave * 0.5
-			position.x += sin(t * TAU) * unit * 0.4
-		&"clap":
-			scale = Vector2(1.0 + 0.2 * absf(wave), 1.0 - 0.1 * absf(wave))
-		&"bow", &"nod":
-			position.y += absf(wave) * unit * 0.25
-			scale.y = 1.0 - 0.3 * absf(wave)
-		&"sit":
-			scale = Vector2(1.15, 0.7)
-		&"salute", &"point", &"thumbs_up":
-			rotation = 0.3
-		&"arms_crossed", &"hands_on_hips", &"shrug":
-			scale = Vector2(1.25, 1.0)
-		_:
-			rotation = wave * 0.3
-
-
 ## Slots being built from real content rather than drawn.
 func built_slots() -> int:
 	return _built.size()
