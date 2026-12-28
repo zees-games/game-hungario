@@ -37,6 +37,9 @@ const HungryWorld := preload("../hungry_world.gd")
 ## is on, and once the moment it comes on. The client plays the ping here.
 signal beacon_pulsed(player_id: int, at: Vector2)
 
+## A hazard's effects in the order gs-sim's canvas numbers them; any other, -1, is drawn as a plain block.
+const HAZARD_LOOKS: Array[StringName] = [&"block", &"burst", &"lure"]
+
 ## Extra world units drawn beyond the camera rectangle, so nothing pops in at the edge.
 const CULL_MARGIN := 120.0
 
@@ -80,6 +83,12 @@ var threat_colour := Color(0.92, 0.20, 0.24, 0.90)
 ## real content and content is a scene.
 var _riders: Dictionary = {}
 
+## Each kind of hunter's mass by its id, filled at the first drawn frame.
+var _hunter_masses: Dictionary[StringName, float] = {}
+
+static var _native_canvas: Object = null
+static var _native_asked := false
+
 ## Where eaten monsters go down ([HungryFalls]): this node's first child, so a fall draws over
 ## the arena and under every rider. Built in [method _ready].
 var falls: HungryFalls = null
@@ -111,15 +120,6 @@ var void_colour := Color(0.46, 0.52, 0.78)
 
 var grid_line := Color(0.30, 0.40, 0.72, 0.30)
 var wall := Color(0.38, 0.46, 0.92)
-
-## Clouds drifting under the arena: parallaxed, hashed per cell like [GSStarfield] (the
-## same position every frame from any direction), drawn only where a whole cloud fits
-## inside the arena. Opaque and a step toward white from the floor, because translucent
-## discs show every overlap as a seam; large and pale, so no cloud is ever mistaken for
-## something edible.
-const CLOUD_CELL := 900.0
-const CLOUD_PARALLAX := 0.3
-const CLOUD_WHITEN := 0.6
 
 ## The level's own geometry. Opaque and in the wall's family, because the one thing it has
 ## to say is "you cannot be here" — a translucent rock reads as an area effect, and the
@@ -256,28 +256,38 @@ func _visible() -> Rect2:
 func _draw() -> void:
 	if world == null or world.arena == null:
 		return
-
+	var native := _native()
+	if native == null:
+		return
 	var view := _view()
 	_alpha = HungryPiece.frame_alpha(render_clock)
-
-	_draw_ground(view)
-	# The level's geometry under the food, over the ground. Before the field for the same
-	# reason the hazards are: a rock that covered a crumb would be a crumb nobody goes
-	# for — except that here nothing is ever under one, because the world culls the field
-	# out of its own geometry. Drawn first anyway, so the day that stops being true the
-	# arena does not quietly develop dead zones.
-	_draw_layout(view)
+	_draw_ground(native, view)
+	_draw_layout(native, view)
 	_draw_field(view)
-	# Hazards under everything that moves and over the ground: a rock is part of the arena
-	# and a monster walks in front of it. Drawn before the food as well, so a rock never
-	# hides a crumb — a crumb a player cannot see is a crumb they do not go for, and the
-	# arena would quietly develop dead zones.
-	_draw_hazards(view)
-	_draw_hunters(view)
+	_draw_hazards(native, view)
+	_draw_hunters(native, view)
 	_draw_projectiles()
-	_draw_monsters(view)
-	# Last, over every monster: a beacon is the one mark that has to read over a crowd.
+	_draw_monsters(native, view)
 	_draw_beacons(view)
+
+
+## gs-sim's [code]GSSimHungerCanvas[/code]: one call a layer. There is no script twin; without gs-sim nothing is drawn
+## and this says so once.
+static func _native() -> Object:
+	if not _native_asked:
+		_native_asked = true
+		if GSSim.has(&"hunger_canvas"):
+			_native_canvas = ClassDB.instantiate(GSSim.MODULES[&"hunger_canvas"])
+		if _native_canvas == null:
+			push_error("hungry_renderer: gs-sim is not installed, so the field cannot be drawn")
+	return _native_canvas
+
+
+## What a mass must be over another's to eat it.
+func _eat_ratio() -> float:
+	if world.tunables != null and world.tunables.mass_rules != null:
+		return world.tunables.mass_rules.eat_ratio
+	return 1.25
 
 
 ## The level. Read from the same [HungryLayout] the client predicts itself against, which
@@ -287,237 +297,68 @@ func _draw() -> void:
 ## is a circle too, so the only thing that distinguishes the one circle a player cannot
 ## enter is how solid it looks: a rim in the wall's own colour says "this is the edge of
 ## the arena, locally", which is exactly what it is.
-func _draw_layout(view: Rect2) -> void:
-	if world == null or world.layout == null:
+func _draw_layout(native: Object, view: Rect2) -> void:
+	if world.layout == null:
 		return
-
-	for block in world.layout.blocks:
-		var at := Vector2(block.x, block.y)
-		var radius: float = block.z
-
-		if not view.grow(radius).has_point(at):
-			continue
-
-		draw_circle(at, radius, rock)
-		# Two arcs rather than one: the outer is the boundary a player is stopped at and
-		# the inner is depth. Without the second a rock is a flat hole in the floor, which
-		# at this scale reads as a gap to drive into rather than a thing to go around.
-		draw_arc(at, radius, 0.0, TAU, 48, rock_rim, 3.0)
-		draw_arc(at, radius * 0.82, 0.0, TAU, 40, Color(rock_rim, 0.22), 2.0)
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(&"layout", self, view, world.layout.blocks, rock, rock_rim)
 
 
 ## What people have had put in the arena. Read from the same object the simulation
 ## resolves against, so a rock a client draws is a rock the server pushes them out of.
-func _draw_hazards(view: Rect2) -> void:
+func _draw_hazards(native: Object, view: Rect2) -> void:
 	if hazards == null:
 		return
-
-	for entry in hazards.placements().values():
-		var placement: Dictionary = entry
+	var places := PackedVector3Array()
+	var effects := PackedInt64Array()
+	var colours := PackedColorArray()
+	for placement: Dictionary in hazards.placements().values():
 		var def: GSPropDef = placement["def"]
 		var at: Vector2 = placement["at"]
-		var radius := HungryHazards.radius_of(def)
-
-		if not view.has_point(at) and view.grow(radius).has_point(at) == false:
-			continue
-
-		var colour := HungryHazards.colour_of(def)
-
-		match HungryHazards.effect_of(def):
-			&"burst":
-				# A ring of spikes rather than a disc, because a thing that hurts you has
-				# to look unlike a thing that merely stops you. A player who cannot tell a
-				# rock from a spike learns the difference by being scattered.
-				draw_circle(at, radius * 0.55, Color(colour, 0.35))
-
-				for step in range(8):
-					var angle := TAU * float(step) / 8.0
-					draw_line(
-						at + Vector2.from_angle(angle) * radius * 0.45,
-						at + Vector2.from_angle(angle) * radius,
-						colour, 3.0
-					)
-			&"lure":
-				# Faint and pulsing-free: a lure does nothing to a player and must not
-				# read as something to avoid.
-				draw_circle(at, radius, Color(colour, 0.18))
-				draw_arc(at, radius, 0.0, TAU, 28, Color(colour, 0.6), 2.0)
-			_:
-				draw_circle(at, radius, colour)
-				draw_arc(at, radius, 0.0, TAU, 32, colour.darkened(0.4), 2.5)
+		places.append(Vector3(at.x, at.y, HungryHazards.radius_of(def)))
+		effects.append(HAZARD_LOOKS.find(HungryHazards.effect_of(def)))
+		colours.append(HungryHazards.colour_of(def))
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(&"hazards", self, view, places, effects, colours)
 
 
 ## The NPC monsters. Drawn like a piece, because they are one to a player's eye — and the
 ## comparison a player makes is the same one: is that bigger than me.
-func _draw_hunters(view: Rect2) -> void:
+func _draw_hunters(native: Object, view: Rect2) -> void:
 	if hunters == null:
 		return
-
-	var mine := world.monster_for(local_player_id) if world != null else null
+	if _hunter_masses.is_empty():
+		for def in HungryHunters.shared_catalogue().npcs:
+			_hunter_masses[def.id] = HungryHunters.mass_of(def.id)
+	var mine := world.monster_for(local_player_id)
 	var my_mass := mine.mass() if mine != null and mine.alive else 0.0
-
-	for entry in hunters.hunters().values():
-		var state: Dictionary = entry
-
-		if not bool(state["alive"]):
-			continue
-
-		var at: Vector2 = state["at"]
-		var radius: float = state["radius"]
-
-		if not view.grow(radius).has_point(at):
-			continue
-
-		var kind: StringName = state["kind"]
-		var mass := HungryHunters.mass_of(kind)
-
-		# Ringed exactly the way another player is, and by the same rule: green if you
-		# could eat it, red if it could eat you, and NEITHER when the two are inside the
-		# ratio of each other. That gap is the interesting case and the one a colour would
-		# lie about.
-		var ratio := 1.25
-
-		if world != null and world.tunables != null and world.tunables.mass_rules != null:
-			ratio = world.tunables.mass_rules.eat_ratio
-
-		draw_circle(at, radius, Color(0.28, 0.22, 0.32, 0.92))
-		draw_arc(at, radius, 0.0, TAU, 40, Color(0.55, 0.42, 0.62), 2.0)
-
-		# The spines are what say "this is not a player". A hunter that looked like a
-		# monster would be one people try to talk to.
-		for step in range(6):
-			var angle := TAU * float(step) / 6.0 + at.x * 0.01
-			draw_line(
-				at + Vector2.from_angle(angle) * radius * 0.8,
-				at + Vector2.from_angle(angle) * radius * 1.25,
-				Color(0.62, 0.48, 0.70), 2.0
-			)
-
-		if my_mass <= 0.0:
-			continue
-
-		if my_mass >= mass * ratio:
-			draw_arc(at, radius + 6.0, 0.0, TAU, 40, prey_colour, 2.5)
-		elif mass >= my_mass * ratio:
-			draw_arc(at, radius + 6.0, 0.0, TAU, 40, threat_colour, 2.5)
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(
+		&"hunters", self, view, hunters.hunters(), _hunter_masses, my_mass, _eat_ratio(),
+		PackedColorArray([prey_colour, threat_colour])
+	)
 
 
-func _draw_ground(view: Rect2) -> void:
-	var bounds := world.arena.bounds
-
-	# THE WHOLE VIEW, not just the arena. Only the arena used to be painted, which left the
-	# window's clear colour showing past the boundary — unnoticeable as a flat grey and
-	# glaring once there is a sky, because space that stops at the wall makes the wall look
-	# like a rendering fault.
-	draw_rect(view, void_colour)
-	draw_rect(bounds, background)
-
-	# The sky's clouds, parallaxed against the camera — hashed rather than stored, for the
-	# reason [GSStarfield] gives. Drawn under the grid and everything else: it is scenery,
-	# and nothing in it may be mistaken for something edible.
+func _draw_ground(native: Object, view: Rect2) -> void:
 	var anchor := camera.global_position if camera != null else Vector2.ZERO
-
-	_draw_clouds(view, anchor, bounds)
-
-	# A grid, because a featureless plane gives no sense of speed at all — a monster
-	# moving across an empty background looks stationary, which is exactly wrong for a
-	# game whose whole tension is how fast you are.
-	var step := 260.0
-	var from_x := floorf(view.position.x / step) * step
-	var to_x := view.end.x
-	var from_y := floorf(view.position.y / step) * step
-	var to_y := view.end.y
-
-	var x := from_x
-
-	while x <= to_x:
-		if x >= bounds.position.x and x <= bounds.end.x:
-			draw_line(
-				Vector2(x, maxf(view.position.y, bounds.position.y)),
-				Vector2(x, minf(to_y, bounds.end.y)),
-				grid_line,
-				1.0
-			)
-		x += step
-
-	var y := from_y
-
-	while y <= to_y:
-		if y >= bounds.position.y and y <= bounds.end.y:
-			draw_line(
-				Vector2(maxf(view.position.x, bounds.position.x), y),
-				Vector2(minf(to_x, bounds.end.x), y),
-				grid_line,
-				1.0
-			)
-		y += step
-
-	_draw_wall(bounds)
-
-
-## Soft white clouds over the visible rectangle, one candidate per [constant CLOUD_CELL].
-##
-## A cloud is four overlapping discs from one hash, so the same cell is the same cloud
-## every frame; half the cells are empty so the sky does not read as a lattice.
-func _draw_clouds(view: Rect2, anchor: Vector2, bounds: Rect2) -> void:
-	var colour := background.lerp(Color.WHITE, CLOUD_WHITEN)
-	var offset := anchor * (1.0 - CLOUD_PARALLAX)
-	var sample := Rect2(view.position - offset, view.size).grow(CLOUD_CELL * 0.5)
-	for cx in range(int(floorf(sample.position.x / CLOUD_CELL)), int(ceilf(sample.end.x / CLOUD_CELL)) + 1):
-		for cy in range(int(floorf(sample.position.y / CLOUD_CELL)), int(ceilf(sample.end.y / CLOUD_CELL)) + 1):
-			var h := _cloud_hash(cx, cy)
-			if h % 2 != 0:
-				continue
-			var at := Vector2(
-				(float(cx) + _cloud_unit(h, 1)) * CLOUD_CELL,
-				(float(cy) + _cloud_unit(h, 2)) * CLOUD_CELL
-			) + offset
-			var size := CLOUD_CELL * (0.12 + _cloud_unit(h, 3) * 0.10)
-			var pad := size * 2.2
-			if at.x < bounds.position.x + pad or at.x > bounds.end.x - pad or at.y < bounds.position.y + pad or at.y > bounds.end.y - pad:
-				continue
-			for i in 4:
-				var puff := Vector2((float(i) - 1.5) * size * 0.7, (absf(float(i) - 1.5) - 0.75) * size * 0.25)
-				draw_circle(at + puff, size * (0.75 if i == 0 or i == 3 else 1.0), colour)
-
-
-static func _cloud_hash(x: int, y: int) -> int:
-	var h := (x * 73856093) ^ (y * 19349663) ^ 0x5bd1e995
-	h = (h ^ (h >> 13)) * 1274126177
-	return absi(h ^ (h >> 16))
-
-
-static func _cloud_unit(h: int, slot: int) -> float:
-	return float((h >> (slot * 5)) & 1023) / 1023.0
-
-
-## The boundary, drawn as a glow rather than a line.
-##
-## Three passes, widest and faintest first. A 3px hairline is nearly invisible against a
-## starfield, and the wall is the one thing in this scene a player cannot afford to miss:
-## being cornered against it is how most of them are eaten.
-func _draw_wall(bounds: Rect2) -> void:
-	draw_rect(bounds, Color(wall.r, wall.g, wall.b, 0.09), false, 16.0)
-	draw_rect(bounds, Color(wall.r, wall.g, wall.b, 0.20), false, 7.0)
-	draw_rect(bounds, Color(wall.r, wall.g, wall.b, 0.85), false, 2.0)
+	var colours := PackedColorArray([void_colour, background, grid_line, wall])
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	native.call(&"ground", self, view, world.arena.bounds, anchor, colours)
 
 
 var _crumbs := HungryCrumbs.new()
 
 
-# native-twin: GSSimHungerLevel.draw_scatter
 func _draw_field(view: Rect2) -> void:
 	var field := world.field
 	var ids := world.arena.grid.query_rect(view)
-	var crumbs_drawn := _crumbs.look(self, field, ids, food_colours)
+	_crumbs.draw(self, field, ids, food_colours)
 	for grid_id in ids:
 		if grid_id < HungryField.PIECE_ID_LIMIT:
 			continue
 
 		var kind_id := HungryField.kind_of(grid_id)
 		if kind_id == HungryField.Kind.FOOD:
-			if not crumbs_drawn:
-				_crumbs.draw_next(self, field, grid_id, food_colours)
 			continue
 		var at := field.position_of(grid_id)
 		var radius := field.radius_of(grid_id)
@@ -553,92 +394,16 @@ func _draw_projectiles() -> void:
 		draw_circle(at, HungryContent.THROW_RADIUS, tint)
 
 
-func _draw_monsters(view: Rect2) -> void:
-	# What the local monster's biggest piece weighs, which is what every eat check against
-	# it is measured from. Read once rather than per piece: it does not change inside a
-	# frame and this loop runs over everything on screen.
-	var me := world.monster_for(local_player_id)
-	var my_biggest := 0.0
-
-	if me != null and me.alive:
-		for piece in me.pieces:
-			my_biggest = maxf(my_biggest, piece.mass())
-
-	for monster in world.monsters():
-		if not monster.alive:
-			continue
-
-		var rider_piece := monster.rider_piece()
-		var mine := monster.id == local_player_id
-
-		for piece in monster.pieces:
-			# Grown by the piece's own radius, because a monster wide enough to fill the
-			# screen has its centre well outside the view rectangle while most of it is
-			# inside — culling on the centre alone makes the biggest player invisible.
-			if not view.grow(piece.radius()).has_point(_at(piece, mine)):
-				continue
-
-			_draw_piece(monster, piece, mine, rider_piece)
-
-			if show_threat and not mine and my_biggest > 0.0:
-				_draw_threat(piece, my_biggest)
-
-		_place_rider(monster, rider_piece, mine)
-		_draw_name(monster, rider_piece, mine)
-
-
-func _draw_piece(
-	monster: HungryMonster,
-	piece: HungryPiece,
-	mine: bool,
-	rider_piece: HungryPiece
-) -> void:
-	var body := monster.colour
-	var flags := piece.state.flags
-	var at := _at(piece, mine)
-
-	if (flags & HungryContent.FLAG_FROSTED) != 0:
-		body = body.lerp(Color(0.55, 0.80, 1.0), 0.45)
-
-	if (flags & HungryContent.FLAG_PROTECTED) != 0:
-		body.a = 0.65
-
-	# A corona, so a monster reads as a body of light in a sky rather than a flat disc laid
-	# on top of one. One extra circle per piece, and pieces are counted in dozens.
-	draw_circle(
-		at, piece.radius() * 1.15, Color(body.r, body.g, body.b, 0.13)
+func _draw_monsters(native: Object, view: Rect2) -> void:
+	var monsters := world.monsters()
+	var rings := PackedColorArray([prey_colour, threat_colour]) if show_threat else PackedColorArray()
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	var riders: PackedFloat64Array = native.call(
+		&"monsters", self, view, monsters, local_player_id, _alpha, all_simulated_here, _eat_ratio(), rings,
+		_font if show_names else null
 	)
-	draw_circle(at, piece.radius(), body)
-	draw_arc(
-		at,
-		piece.radius(),
-		0.0,
-		TAU,
-		48,
-		body.darkened(0.45) if not mine else Color.WHITE,
-		3.0 if mine else 2.0
-	)
-
-	if (flags & HungryContent.FLAG_RUSH) != 0:
-		draw_arc(
-			at, piece.radius() + 6.0, 0.0, TAU, 48,
-			HungryContent.FRUIT_COLOURS[int(HungryContent.Fruit.RUSH)], 2.0
-		)
-
-	if (flags & HungryContent.FLAG_RIND) != 0:
-		draw_arc(
-			at, piece.radius() + 11.0, 0.0, TAU, 48,
-			HungryContent.FRUIT_COLOURS[int(HungryContent.Fruit.RIND)], 2.0
-		)
-
-	# A piece that may merge is drawn open, so a player can see at a glance whether
-	# gathering will actually put them back together. Waiting sixteen seconds without
-	# being told how long is the least readable part of this genre.
-	if piece != rider_piece and (flags & HungryContent.FLAG_MERGE_READY) != 0:
-		draw_arc(
-			at, piece.radius() * 0.72, 0.0, TAU, 32,
-			Color(1.0, 1.0, 1.0, 0.35), 1.5
-		)
+	for i in range(0, riders.size(), 4):
+		_place_rider(monsters[int(riders[i])], Vector2(riders[i + 1], riders[i + 2]), riders[i + 3])
 
 
 ## Every beacon: a ring round the monster when it is anywhere near the screen, and a
@@ -669,39 +434,8 @@ func _draw_beacons(view: Rect2) -> void:
 			var _drew := beacon.draw_pointer(self, visible, centre, px)
 
 
-## Rings a piece by whether it can be eaten, or eaten by.
-##
-## Neither, when the two are within the ratio of each other — which is the interesting
-## case and the one a colour would lie about. A piece that is merely *smaller* is not
-## food; it has to be smaller by a quarter, and the gap between those two is exactly where
-## players get eaten.
-func _draw_threat(piece: HungryPiece, my_biggest: float) -> void:
-	var rules := world.tunables.mass_rules
-	var mass := piece.mass()
-
-	if my_biggest >= mass * rules.eat_ratio:
-		draw_arc(
-			_at(piece, false), piece.radius() + 4.0, 0.0, TAU, 40, prey_colour, 2.0
-		)
-	elif mass >= my_biggest * rules.eat_ratio:
-		draw_arc(
-			_at(piece, false), piece.radius() + 4.0, 0.0, TAU, 40, threat_colour, 2.0
-		)
-
-
-## Where [param piece] is drawn this frame: between its ticks when this machine simulates it
-## (your own, or everybody offline), else where it is, which for a remote piece is where the
-## interpolator put it this frame.
-func _at(piece: HungryPiece, mine: bool) -> Vector2:
-	if mine or all_simulated_here:
-		return piece.drawn_position(_alpha)
-	return piece.position()
-
-
 ## Keeps one rider node per player, on the piece the flags say carries it.
-func _place_rider(monster: HungryMonster, piece: HungryPiece, mine: bool = false) -> void:
-	if piece == null:
-		return
+func _place_rider(monster: HungryMonster, at: Vector2, radius: float) -> void:
 
 	var rider: HungryRider = _riders.get(monster.id)
 
@@ -716,30 +450,9 @@ func _place_rider(monster: HungryMonster, piece: HungryPiece, mine: bool = false
 	rider.rotation = 0.0
 	rider.scale = Vector2.ONE
 	rider.modulate = Color.WHITE
-	rider.position = _at(piece, mine)
-	rider.resize(clampf(piece.radius() * 0.55, 10.0, 90.0))
+	rider.position = at
+	rider.resize(clampf(radius * 0.55, 10.0, 90.0))
 	rider.animate()
-
-
-func _draw_name(monster: HungryMonster, piece: HungryPiece, mine: bool) -> void:
-	if not show_names or _font == null or piece == null:
-		return
-
-	var size := clampi(int(piece.radius() * 0.34), 11, 34)
-	var text := monster.display_name
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var at := _at(piece, mine) + Vector2(-width * 0.5, piece.radius() + float(size) + 4.0)
-
-	# Dark on a light sky, with a white lift under it: the white names of the dark-sky look
-	# vanished into the pale floor.
-	draw_string(
-		_font, at + Vector2(1.0, 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
-		Color(1.0, 1.0, 1.0, 0.7)
-	)
-	draw_string(
-		_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
-		Color(0.06, 0.08, 0.18) if mine else Color(0.16, 0.20, 0.34)
-	)
 
 
 ## The rider schema and catalogue, shared across every rider.

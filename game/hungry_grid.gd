@@ -6,7 +6,7 @@ const HungryField := preload("hungry_field.gd")
 ## A native [GS2DGrid] is shared and given a worth per id; else a copy is built on a bot's first ask.
 ## Why and how: docs/comment-notes.md.
 
-## What a bot scores an item drop at: worth no mass, but a detour (see [method HungryBot.look_script]).
+## What a bot scores an item drop at: worth no mass, but a detour.
 const PICKUP_WORTH := 220.0
 ## The bias under a snack's distance, so a crumb underfoot does not score infinitely.
 const DISTANCE_BIAS := 40.0

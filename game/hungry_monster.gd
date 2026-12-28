@@ -332,15 +332,6 @@ func clear_effect(flag: int) -> void:
 	effects.erase(flag)
 
 
-## Drops effects that have run out. Called once a tick, before anything reads them.
-func expire_effects(tick: int) -> void:
-	if effects.is_empty():
-		return
-	for flag in effects.keys():
-		if int(effects[flag]) <= tick:
-			effects.erase(flag)
-
-
 ## What this monster's speed is multiplied by right now.
 ##
 ## From [member flags], not from [member effects]: both ends have the flags and only the
