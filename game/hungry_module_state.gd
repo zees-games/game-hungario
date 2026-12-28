@@ -514,11 +514,13 @@ func _drive_bots() -> void:
 		wanted = _quota.wanted(humans, slots)
 
 	# gs-bot's roster: named from its pool, never a person's name, newest out first.
+	# The names in use are asked for only on the ticks that add one.
 	var taken: Array = []
-	for id in world.player_ids():
-		var someone := world.monster_for(id)
-		if someone != null:
-			taken.append(someone.display_name)
+	if wanted > _bots.size():
+		for id in world.player_ids():
+			var someone := world.monster_for(id)
+			if someone != null:
+				taken.append(someone.display_name)
 	var _kept := _roster.keep(wanted, _bots.keys(), _add_bot, _remove_bot, taken)
 
 	var wants := HungryBot.commands_by_id(world, PackedInt64Array(_bots.keys()), tick)

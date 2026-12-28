@@ -165,14 +165,22 @@ static func make(p_id: int, p_name: String) -> HungryMonster:
 
 # --- The set ---------------------------------------------------------------
 
+## gs-sim's measures over [member pieces], shared by every monster; null without the library.
+static var _measured: RefCounted = null
+static var _measures_asked := false
+
+
+static func _measures() -> RefCounted:
+	if not _measures_asked:
+		_measures_asked = true
+		_measured = GSNativeHooks.make(&"GSSimHungerBody", "a monster has no mass or centre")
+	return _measured
+
+
 ## Total mass across every piece. The score, and the win condition.
 func mass() -> float:
-	var total := 0.0
-
-	for piece in pieces:
-		total += piece.mass()
-
-	return total
+	var native := _measures()
+	return native.mass(pieces) if native != null else 0.0
 
 
 ## The centroid, weighted by mass.
@@ -181,48 +189,22 @@ func mass() -> float:
 ## a huge piece and a speck, which is nowhere the player is looking. What they are
 ## thinking about is where their mass is.
 func centre() -> Vector2:
-	var total := 0.0
-	var sum := Vector2.ZERO
-
-	for piece in pieces:
-		sum += piece.position() * piece.mass()
-		total += piece.mass()
-
-	if total <= 0.0:
-		return Vector2.ZERO
-
-	return sum / total
+	var native := _measures()
+	return native.centre(pieces) if native != null else Vector2.ZERO
 
 
 ## [method centre] as a frame [param alpha] through the last tick draws it: every piece at
 ## [method HungryPiece.drawn_position]. For a monster this machine simulates; what the camera
 ## follows, so it moves with the drawn pieces rather than in tick steps under them.
 func drawn_centre(alpha: float) -> Vector2:
-	var total := 0.0
-	var sum := Vector2.ZERO
-
-	for piece in pieces:
-		sum += piece.drawn_position(alpha) * piece.mass()
-		total += piece.mass()
-
-	if total <= 0.0:
-		return Vector2.ZERO
-
-	return sum / total
+	var native := _measures()
+	return native.drawn_centre(pieces, alpha) if native != null else Vector2.ZERO
 
 
 ## The radius of a circle containing every piece. What the camera frames.
 func spread_radius() -> float:
-	if pieces.is_empty():
-		return 0.0
-
-	var origin := centre()
-	var furthest := 0.0
-
-	for piece in pieces:
-		furthest = maxf(furthest, origin.distance_to(piece.position()) + piece.radius())
-
-	return furthest
+	var native := _measures()
+	return native.spread(pieces) if native != null else 0.0
 
 
 ## The piece the rider sits on. The biggest one, ties broken by id.
@@ -230,14 +212,9 @@ func spread_radius() -> float:
 ## Ties broken deterministically because the rider is drawn, and two machines that
 ## disagreed about which piece carries it would draw the avatar in different places.
 func rider_piece() -> HungryPiece:
-	var best: HungryPiece = null
-
-	for piece in pieces:
-		if best == null or piece.mass() > best.mass() \
-				or (is_equal_approx(piece.mass(), best.mass()) and piece.id < best.id):
-			best = piece
-
-	return best
+	var native := _measures()
+	var at: int = native.heaviest(pieces) if native != null else -1
+	return pieces[at] if at >= 0 else null
 
 
 func piece_count() -> int:

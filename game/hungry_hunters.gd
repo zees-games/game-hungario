@@ -416,19 +416,23 @@ func _keep_out_of_the_level() -> void:
 	if world == null or world.layout == null or world.layout.is_empty():
 		return
 
-	var level := LayoutNative.level()
-	if level == null:
+	var bodies := _hunter_bodies()
+	if bodies == null:
 		return
-
-	var bodies: Array[Node2D] = []  # perf-lint: allow alloc one a tick, of the few hunters
-	var radii := PackedFloat64Array()
-	for npc in spawner.all_npcs():
-		if npc.is_alive() and npc.node is Node2D:
-			bodies.append(npc.node)
-			radii.append(radius_of(npc.def.id) if npc.def != null else 0.0)
-
 	var bounds := world.arena.bounds if world.arena != null else Rect2()
-	level.keep_clear(bodies, radii, bounds, world.layout.blocks)  # perf-lint: allow dynamic_call one call a tick
+	bodies.keep_hunters_clear(spawner.all_npcs(), _kind_masses, bounds, world.layout.blocks)
+
+
+## gs-sim's one call over every hunter's body; null without the library.
+var _bodies: RefCounted = null
+var _bodies_asked := false
+
+
+func _hunter_bodies() -> RefCounted:
+	if not _bodies_asked:
+		_bodies_asked = true
+		_bodies = GSNativeHooks.make(&"GSSimHungerBody", "hunters pass through rocks and are drawn where they spawned")
+	return _bodies
 
 
 var _tags: Dictionary[int, StringName] = {}
@@ -561,14 +565,11 @@ func _on_removed(npc: GSNpcInstance, reason: StringName) -> void:
 
 
 func _broadcast_all() -> void:
+	var bodies := _hunter_bodies()
+	if bodies != null:
+		bodies.place_hunters(_hunters, _instance_of_wire, spawner.all_npcs())
+
 	for wire_id in _hunters.keys():
-		var state: Dictionary = _hunters[wire_id]
-		var instance_id := int(_instance_of_wire.get(wire_id, 0))
-		var npc := spawner.get_npc(instance_id)
-
-		if npc != null and npc.is_alive():
-			state["at"] = npc.position_2d()
-
 		hunter_changed.emit(int(wire_id))
 
 	# The dead ones, once each. They have been announced now.
