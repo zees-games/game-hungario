@@ -607,7 +607,7 @@ func _shed_outgrown() -> void:
 		return
 
 	for piece: HungryPiece in _native_tick.wedged(self, _pieces.values()):
-		if wedged_depth(piece) <= WEDGED_DEPTH or piece.mass() <= HungryContent.EJECT_MIN_MASS:
+		if piece.mass() <= HungryContent.EJECT_MIN_MASS:
 			continue
 		# A pellet a tick for as long as it is wedged, not down to a size worked out once: a
 		# player steering into the corner stays wedged at a size that would fit standing
@@ -775,13 +775,13 @@ func _roam(monster: HungryMonster, _command: GS2DCommand, _delta: float) -> void
 	_native_tick.roam_all(self, [monster], _tick, is_authority)
 
 
-## Food, fruit and item drops. One query per piece over one grid.
+## Food, fruit and item drops.
 func _resolve_field() -> void:
-	var rules := tunables.mass_rules
 	var touched := false
+	var meals := _native_tick.meals(self, monsters())
 
-	for piece_id in _native_tick.feeding(self, monsters()):
-		var piece: HungryPiece = _pieces.get(piece_id)
+	for at in range(0, meals.size(), 2):
+		var piece: HungryPiece = _pieces.get(meals[at])
 
 		if piece == null:
 			continue
@@ -791,26 +791,20 @@ func _resolve_field() -> void:
 		if monster == null:
 			continue
 
-		# Centres, not circles: a crumb is eaten when the piece covers it, and a circle
-		# test would let a monster eat everything its edge merely brushes.
-		for grid_id in arena.grid.query_circle(
-			piece.position(), piece.radius() * rules.eat_overlap, piece.id
-		):
-			if not HungryField.is_edible(grid_id):
-				continue
+		var grid_id := meals[at + 1]
 
-			match HungryField.kind_of(grid_id):
-				HungryField.Kind.FOOD, HungryField.Kind.PLANTED:
-					if _eat_food(monster, piece, grid_id):
-						touched = true
+		match HungryField.kind_of(grid_id):
+			HungryField.Kind.FOOD, HungryField.Kind.PLANTED:
+				if _eat_food(monster, piece, grid_id):
+					touched = true
 
-				HungryField.Kind.FRUIT:
-					if _eat_fruit(monster, piece, grid_id):
-						touched = true
+			HungryField.Kind.FRUIT:
+				if _eat_fruit(monster, piece, grid_id):
+					touched = true
 
-				HungryField.Kind.ITEM:
-					if _take_item(monster, grid_id):
-						touched = true
+			HungryField.Kind.ITEM:
+				if _take_item(monster, grid_id):
+					touched = true
 
 	if touched:
 		field_changed.emit()
@@ -893,15 +887,20 @@ func _resolve_pieces() -> void:
 	var rules := tunables.mass_rules
 	var eaten := {}
 
-	# Sorted, so two machines resolve the same collisions in the same order (dictionary order is no guarantee).
+	# In id order, so two machines resolve the same collisions in the same order (dictionary order is no guarantee).
 	# The `eaten` set because one piece can be in range of two eaters on the same tick.
-	for piece_id in _native_tick.hunting(self, monsters(), _sorted_piece_ids, _tick):
-		if eaten.has(piece_id):
+	var pairs := _native_tick.prey_pairs(self, monsters(), _tick)
+
+	for at in range(0, pairs.size(), 2):
+		var other_id := pairs[at + 1]
+
+		if eaten.has(pairs[at]) or eaten.has(other_id):
 			continue
 
-		var piece: HungryPiece = _pieces.get(piece_id)
+		var piece: HungryPiece = _pieces.get(pairs[at])
+		var victim: HungryPiece = _pieces.get(other_id)
 
-		if piece == null:
+		if piece == null or victim == null:
 			continue
 
 		var eater := monster_for(piece.owner_id)
@@ -909,39 +908,26 @@ func _resolve_pieces() -> void:
 		if eater == null or eater.has_effect(HungryContent.FLAG_PROTECTED, _tick):
 			continue
 
+		var prey := monster_for(victim.owner_id)
+
+		if prey == null or prey.has_effect(HungryContent.FLAG_PROTECTED, _tick):
+			continue
+
+		if not can_be_harmed(prey.id):
+			continue
+
 		# The maw fruit lowers the ratio rather than raising the eater's mass: raising
 		# the mass would also make them slower and wider, which is not what eating a
 		# fruit called "maw" should do.
-		var ratio := rules.eat_ratio * eater.eat_ratio_multiplier(_tick)
+		if piece.mass() < victim.mass() * rules.eat_ratio * eater.eat_ratio_multiplier(_tick):
+			continue
 
-		for other_id in arena.grid.query_circle(
-			piece.position(), piece.radius() * rules.eat_overlap, piece.id
-		):
-			if other_id >= HungryField.PIECE_ID_LIMIT or eaten.has(other_id):
-				continue
+		if piece.position().distance_to(victim.position()) \
+				> piece.radius() * rules.eat_overlap:
+			continue
 
-			var victim: HungryPiece = _pieces.get(other_id)
-
-			if victim == null or victim.owner_id == piece.owner_id:
-				continue
-
-			var prey := monster_for(victim.owner_id)
-
-			if prey == null or prey.has_effect(HungryContent.FLAG_PROTECTED, _tick):
-				continue
-
-			if not can_be_harmed(prey.id):
-				continue
-
-			if piece.mass() < victim.mass() * ratio:
-				continue
-
-			if piece.position().distance_to(victim.position()) \
-					> piece.radius() * rules.eat_overlap:
-				continue
-
-			eaten[other_id] = true
-			_absorb(piece, victim, rules)
+		eaten[other_id] = true
+		_absorb(piece, victim, rules)
 
 
 ## Whether [param player_id] may be eaten, burst, hit or hunted now. False only while their

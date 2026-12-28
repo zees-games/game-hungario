@@ -94,23 +94,19 @@ func separate(monster: HungryMonster, tick: int) -> void:
 		_native.separate(monster.pieces, tick)  # perf-lint: allow dynamic_call one call a client tick
 
 
-## The pieces with anything edible under them, in the order the world eats.
-func feeding(world: WorldShape, monsters: Array[HungryMonster]) -> PackedInt64Array:
+## What each piece has under it to eat: pairs of piece id and grid id, in the order the world eats.
+func meals(world: WorldShape, monsters: Array[HungryMonster]) -> PackedInt64Array:
 	if _sim() == null:
 		return PackedInt64Array()
-	return _native.feeders((world.arena.grid as HungryGrid).native(), monsters, world.tunables.mass_rules.eat_overlap, HungryField.PIECE_ID_LIMIT)  # perf-lint: allow dynamic_call one call a tick
+	return _native.meals((world.arena.grid as HungryGrid).native(), monsters, world.tunables.mass_rules.eat_overlap, HungryField.PIECE_ID_LIMIT)  # perf-lint: allow dynamic_call one call a tick
 
 
-## The pieces of [param all] from the first that can eat another monster's piece on.
-func hunting(world: WorldShape, monsters: Array[HungryMonster], all: Callable, tick: int) -> PackedInt64Array:
+## Pairs of eater piece and another monster's piece in its reach, from the first piece that can eat one on.
+func prey_pairs(world: WorldShape, monsters: Array[HungryMonster], tick: int) -> PackedInt64Array:
 	if _sim() == null:
 		return PackedInt64Array()
 	var rules := world.tunables.mass_rules
-	var first: int = _native.first_hunter(monsters, tick, rules.eat_overlap, rules.eat_ratio, HungryContent.MAW_RATIO_MULTIPLIER)  # perf-lint: allow dynamic_call one call a tick
-	if first < 0:
-		return PackedInt64Array()
-	var ids := PackedInt64Array(all.call())  # perf-lint: allow dynamic_call only on a tick somebody eats somebody
-	return ids.slice(ids.bsearch(first))
+	return _native.prey_pairs((world.arena.grid as HungryGrid).native(), monsters, tick, rules.eat_overlap, rules.eat_ratio, HungryContent.MAW_RATIO_MULTIPLIER, HungryField.PIECE_ID_LIMIT)  # perf-lint: allow dynamic_call one call a tick
 
 
 ## The monsters with two pieces ready to merge.
