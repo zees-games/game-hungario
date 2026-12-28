@@ -1,7 +1,6 @@
 extends GSNetBehaviour
 
 const HungryNetBridge := preload("hungry_net_bridge.gd")
-const HungryNetCommand := preload("hungry_net_command.gd")
 const HungryMonster := preload("../hungry_monster.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 
@@ -43,7 +42,29 @@ var net_beacon: bool = false
 var last_state_tick: int = -1
 
 
+static var _shared_work: RefCounted = null
+
+## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
+## methods below are for a script that calls or extends them.
+var _work: RefCounted = _player_work()
+
+
+## One object for every behaviour, or null without the library.
+static func _player_work() -> RefCounted:
+	if _shared_work == null:
+		var native := GSNativeHooks.make(&"GSSimHungryPieceWork", "players do not tick")
+		var work := GSNativeHooks.make(&"GSSimNetPlayerWork", "players take no input and do not tick")
+
+		if native != null and work != null:
+			work.input_by(native, &"apply_input", false)
+			work.step_by(native, &"simulate", GS2DNetSync)
+			_shared_work = work
+
+	return _shared_work
+
+
 func _register_net_vars() -> void:
+	use_net_work(_work, "hungry_piece_net.gd")
 	for spec in GS2DNetSync.specs():
 		var property: StringName = spec["property"]
 		var declaration: GSNetVar = null
@@ -112,19 +133,8 @@ func _register_net_vars() -> void:
 ## it came from a client. It is handed to the bridge rather than kept here, because a
 ## monster's command belongs to the monster and not to each of its sixteen pieces.
 func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	var command := input as HungryNetCommand
-
-	if command == null or bridge == null or piece == null:
-		return
-
-	bridge.note_command(piece.owner_id, command.command)
-
-	# A replay hands each tick its own recorded command; predict_piece reads the monster's last one.
-	if identity != null and not identity.is_authoritative:
-		var monster := _monster()
-
-		if monster != null:
-			monster.last_command = command.command.duplicate_command()
+	if _work != null:
+		_work.apply_input(self, input)
 
 
 # --- Simulation ------------------------------------------------------------
@@ -145,16 +155,8 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 ## deliberate and it is the one place this game's prediction is knowingly incomplete —
 ## see [method HungryNetBridge.client_tick].
 func _net_simulate(tick: int, delta: float) -> void:
-	if piece == null:
-		return
-
-	if identity != null and identity.is_authoritative:
-		if bridge != null:
-			bridge.ensure_world_ticked(tick)
-	elif bridge != null:
-		bridge.predict_piece(piece, tick, delta)
-
-	pull()
+	if _work != null:
+		_work.simulate(self, tick, delta)
 
 
 ## Copies the simulation into the replicated properties, and onto the node.
