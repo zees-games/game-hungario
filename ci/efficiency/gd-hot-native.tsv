@@ -245,7 +245,6 @@ game/hungry_grid.gd::drop_native::hot_gdscript	3
 game/hungry_grid.gd::native::hot_gdscript	6
 game/hungry_grid.gd::place::hot_gdscript	7
 game/hungry_grid.gd::remove::hot_gdscript	3
-game/hungry_hazards.gd::_physics_process::hot_gdscript	2
 game/hungry_hazards.gd::_rebuild_obstacles::hot_gdscript	9
 game/hungry_hazards.gd::_resolve_piece::hot_gdscript	22
 game/hungry_hazards.gd::_touched::hot_gdscript	9

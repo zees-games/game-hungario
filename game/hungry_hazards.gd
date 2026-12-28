@@ -185,6 +185,7 @@ func setup(p_authoritative: bool, p_world: HungryWorld) -> GSResult:
 	spawner.catalogue = shared_catalogue()
 	spawner.limits = limits
 	spawner.authoritative = true
+	spawner.clock_from_physics = true
 	# `world_ref` unset, so the bodies are parented here. They outlive a `changegame` the
 	# same way the netcode manager does, and asking a scene for its path before it is in a
 	# tree is a failure only a screenshot found.
@@ -216,13 +217,6 @@ func setup(p_authoritative: bool, p_world: HungryWorld) -> GSResult:
 	)
 
 	return GSResult.success(null)
-
-
-func _physics_process(delta: float) -> void:
-	# Simulated seconds the host advances, never a wall clock: a wall clock lets a player
-	# who lags the server place faster than one who does not.
-	if authoritative and spawner != null:
-		spawner.advance(delta)
 
 
 # --- The authority --------------------------------------------------------
