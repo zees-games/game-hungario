@@ -66,7 +66,7 @@ static func drive(world: HungryWorld, commands: Dictionary[int, GS2DCommand], ti
 	var rules := world.tunables.mass_rules
 	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, ["can_split"], "hunger_bot")
 
-	_batch.drive(  # perf-lint: allow dynamic_call one call a tick; gs-sim is asked by name
+	_batch.drive(
 		grid.native(), world._monsters, world._pieces, commands, world.arena.bounds, tick, _rules_row(world, asks))
 
 	if asks:
@@ -97,7 +97,7 @@ static func commands_for(
 	var rules := world.tunables.mass_rules
 	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, ["can_split"], "hunger_bot")
 
-	_batch.fill(  # perf-lint: allow dynamic_call one call; gs-sim is asked by name
+	_batch.fill(
 		grid.native(), monsters, world._pieces, commands, world.arena.bounds, tick, _rules_row(world, asks))
 
 	if asks:

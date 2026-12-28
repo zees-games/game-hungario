@@ -98,7 +98,7 @@ func separate(monster: HungryMonster, tick: int) -> void:
 func meals(world: WorldShape, monsters: Array[HungryMonster]) -> PackedInt64Array:
 	if _sim() == null:
 		return PackedInt64Array()
-	return _native.meals((world.arena.grid as HungryGrid).native(), monsters, world.tunables.mass_rules.eat_overlap, HungryField.PIECE_ID_LIMIT)  # perf-lint: allow dynamic_call one call a tick
+	return _native.meals((world.arena.grid as HungryGrid).native(), monsters, world.tunables.mass_rules.eat_overlap, HungryField.PIECE_ID_LIMIT)
 
 
 ## Pairs of eater piece and another monster's piece in its reach, from the first piece that can eat one on.
@@ -106,7 +106,7 @@ func prey_pairs(world: WorldShape, monsters: Array[HungryMonster], tick: int) ->
 	if _sim() == null:
 		return PackedInt64Array()
 	var rules := world.tunables.mass_rules
-	return _native.prey_pairs((world.arena.grid as HungryGrid).native(), monsters, tick, rules.eat_overlap, rules.eat_ratio, HungryContent.MAW_RATIO_MULTIPLIER, HungryField.PIECE_ID_LIMIT)  # perf-lint: allow dynamic_call one call a tick
+	return _native.prey_pairs((world.arena.grid as HungryGrid).native(), monsters, tick, rules.eat_overlap, rules.eat_ratio, HungryContent.MAW_RATIO_MULTIPLIER, HungryField.PIECE_ID_LIMIT)
 
 
 ## The monsters with two pieces ready to merge.
