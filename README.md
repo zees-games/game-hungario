@@ -51,7 +51,7 @@ You need [Godot 4.7](https://godotengine.org/download). The game uses many GameS
 
 ```bash
 git clone https://github.com/gamespice-platform/bootstrap.git
-cd gs-bootstrap
+cd bootstrap
 ./bootstrap.sh
 cd projects/game-hungario
 ./game.sh
