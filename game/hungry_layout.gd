@@ -1378,49 +1378,7 @@ func reach(bounds: Rect2, from: Vector2, radius: float, cell: float = 24.0) -> D
 ## The biggest stretch of floor a disc of [param radius] can move about in, as a Dictionary of the grid, the reached cells and counts.
 ## Used so a spawn never lands in a pocket the thing cannot leave; every free cell is flooded once.
 func main_region(bounds: Rect2, radius: float, cell: float = 24.0) -> Dictionary:
-	var found := LayoutNative.main_region(self, HungryLayout, bounds, radius, cell)
-	if not found.is_empty():
-		return found
-	var grid := _grid(bounds, radius, cell)
-	var columns: int = grid["columns"]
-	var rows: int = grid["rows"]
-	var free: PackedByteArray = grid["free"]
-	var diagonal := _diagonal_check(bounds, radius, cell, columns)
-	var taken := PackedByteArray()
-	taken.resize(free.size())
-	var best := PackedByteArray()
-	best.resize(free.size())
-	var best_count := 0
-	var total := 0
-
-	for index in range(free.size()):
-		if free[index] == 1:
-			total += 1
-
-	for index in range(free.size()):
-		if free[index] == 0 or taken[index] == 1:
-			continue
-
-		var seen := _fill(free, columns, rows, index, diagonal)
-		var count := 0
-
-		for at in range(seen.size()):
-			if seen[at] == 1:
-				taken[at] = 1
-				count += 1
-
-		if count > best_count:
-			best_count = count
-			best = seen
-
-		# Past half, nothing left can be bigger.
-		if best_count * 2 > total:
-			break
-
-	return {
-		"columns": columns, "rows": rows, "cell": cell, "seen": best,
-		"reached": best_count, "free": total,
-	}
+	return LayoutNative.main_region(blocks, bounds, radius, cell)
 
 
 ## Whether [param at] stands in [param region] ([method main_region]'s answer for the same bounds).

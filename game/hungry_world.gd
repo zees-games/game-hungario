@@ -122,13 +122,6 @@ var _next_piece_id: int = 1
 var _tick: int = 0
 var _registered_name: StringName = &""
 
-## Tunables with a monster's current speed multiplier folded in. One instance, reused:
-## see [method _tunables_for].
-var _scaled: GS2DTunables = null
-
-## One piece's view of its monster's command. One instance, reused: see
-## [method command_for_piece].
-var _piece_command: GS2DCommand = GS2DCommand.new()
 ## The loops of [method tick] in gs-sim, when it can take them.
 var _native_tick := HungryWorldNative.new()
 ## Every monster's mass as [method _sync_flags] left it, in order; empty when the script did it.
@@ -179,12 +172,6 @@ func setup() -> GSResult:
 
 	motor = GS2DMotor.with_tunables(tunables)
 	motor.body = arena.body
-
-	_scaled = tunables.duplicate() as GS2DTunables
-	# The same rules object, not a copy of it: the eat ratio and the radius curve are
-	# global, and two copies that drifted apart would put a monster's drawn radius and
-	# its eat radius in different places.
-	_scaled.mass_rules = tunables.mass_rules
 
 	# Before the field, because the field is culled against it.
 	layout = HungryLayout.for_id(
@@ -569,7 +556,7 @@ func attach_piece(
 		monster.flags = monster.effect_flags(_tick)
 		GS2DAdminModifiers.adopt(piece.state, monster.admin)
 
-	_apply_flags(monster, piece)
+	_native_tick.sweep([monster], _tick)
 
 	piece_created.emit(piece)
 	return piece
@@ -601,19 +588,15 @@ func _grow(piece: HungryPiece, mass: float) -> void:
 func wedged_depth(piece: HungryPiece, mass: float = -1.0) -> float:
 	if layout == null or layout.is_empty():
 		return 0.0
-	var radius := piece.radius() if mass < 0.0 else tunables.mass_rules.radius_for(mass)
-	var probe := GS2DState.new()
-	probe.position = piece.state.position
-	var _moved := layout.resolve_circle(probe, radius)
-	probe.position = arena.clamp_position(probe.position, radius)
-	return layout.depth_in_rocks(probe.position, radius)
+	return _native_tick.depth_at(self, piece.state.position,
+		piece.radius() if mass < 0.0 else tunables.mass_rules.radius_for(mass))
 
 
 ## `cap`: the most of [param wanted] the piece can have and still fit where it stands, or its
 ## mass now if it is already wedged. Bisected, because growth is continuous and a piece in a
 ## room is not.
 func _mass_that_fits(piece: HungryPiece, wanted: float) -> float:
-	return _native_tick.mass_that_fits(self, piece, wanted, wedged_depth, WEDGED_DEPTH)
+	return _native_tick.mass_that_fits(self, piece, wanted)
 
 
 ## `eject`: every wedged piece sheds what it cannot fit as food behind it, down to what
@@ -624,7 +607,7 @@ func _shed_outgrown() -> void:
 		return
 
 	for piece: HungryPiece in _native_tick.wedged(self, _pieces.values()):
-		if wedged_depth(piece) <= WEDGED_DEPTH or piece.mass() <= HungryContent.EJECT_MIN_MASS:
+		if piece.mass() <= HungryContent.EJECT_MIN_MASS:
 			continue
 		# A pellet a tick for as long as it is wedged, not down to a size worked out once: a
 		# player steering into the corner stays wedged at a size that would fit standing
@@ -693,7 +676,7 @@ func tick(commands: Dictionary = {}) -> void:
 
 	var delta := 1.0 / float(tick_rate)
 
-	_expire_effects()
+	_native_tick.expire(monsters(), _tick)
 	_simulate_monsters(commands, delta)
 	arena.sync_grid()
 
@@ -725,7 +708,7 @@ func tick(commands: Dictionary = {}) -> void:
 func client_tick(tick_value: int) -> void:
 	_tick = tick_value
 
-	_expire_effects()
+	_native_tick.expire(monsters(), _tick)
 	arena.sync_grid()
 
 	if spectate != null:
@@ -745,68 +728,14 @@ func simulate_piece(
 	delta: float,
 	tick_value: int
 ) -> void:
-	if piece == null:
-		return
-
-	var used := command if command != null else GS2DCommand.new()
-
-	# What a frame is drawn between: where this tick starts, and where the last one did.
-	# Here, on the prediction path, so a replay leaves them as the last replayed tick's.
-	piece.drawn_two_back = piece.drawn_from
-	piece.drawn_from = piece.state.position
-
-	motor.tunables = _tunables_for(monster, tick_value) if monster != null else tunables
-	motor.simulate(
-		piece.state,
-		command_for_piece(used, piece, pointer_of(monster, used)) if monster != null
-			else used,
-		delta,
-		tick_value
-	)
-	motor.tunables = tunables
-	block_piece(piece)
-
-
-## Pushes one piece out of the level's geometry. Immediately after the motor, both ends.
-func block_piece(piece: HungryPiece) -> bool:
-	if piece == null or layout == null or layout.is_empty():
-		return false
-
-	# An administrator's noclip is the rocks not being there. Here, and not around the
-	# call, because this is the function a client's replay runs: skipped on the server
-	# only, every tick inside a rock is a correction back out of it.
-	if GS2DAdminModifiers.is_noclipped(piece.state):
-		return false
-
-	if not layout.resolve_circle(piece.state, piece.radius()):
-		return false
-
-	# Back inside the arena, because the push-out does not know the wall is there: a piece wider than the gap between a rock and a wall was pushed out through the wall.
-	# The motor clamps before this call; the same arena invariant [method _grow] keeps is kept here. Pure, so a client's replay agrees.
-	piece.state.position = arena.clamp_position(piece.state.position, piece.radius())
-	return true
+	if piece != null and _native_tick.begin(self, motor, delta):
+		_native_tick.roam_piece(self, piece, monster, command, tick_value)
 
 
 ## Pushes one monster's own pieces apart. Client side, once per tick after predicting.
 func separate_local(monster: HungryMonster, delta: float) -> void:
-	if monster != null:
-		_separate(monster, delta)
-
-
-func _expire_effects() -> void:
-	for monster in monsters():
-		monster.expire_effects(_tick)
-
-
-## Tunables with this monster's current speed multiplier folded in.
-func _tunables_for(monster: HungryMonster, tick_value: int) -> GS2DTunables:
-	var multiplier := monster.speed_multiplier(tick_value)
-
-	if is_equal_approx(multiplier, 1.0):
-		return tunables
-
-	_scaled.max_speed = tunables.max_speed * multiplier
-	return _scaled
+	if monster != null and monster.pieces.size() > 1 and _native_tick.begin(self, motor, delta):
+		_native_tick.separate(monster, _tick)
 
 
 ## Where the player is pointing, in world units.
@@ -817,143 +746,42 @@ static func pointer_of(monster: HungryMonster, command: GS2DCommand) -> Vector2:
 	return monster.centre() + command.aim * command.reach
 
 
-## One piece's command: the monster's, re-aimed at the pointer from where this piece is.
-func command_for_piece(
-	command: GS2DCommand,
-	piece: HungryPiece,
-	pointer: Vector2
-) -> GS2DCommand:
-	_piece_command.move = command.move
-	_piece_command.buttons = command.buttons
-
-	var offset := pointer - piece.position()
-
-	if offset.length_squared() <= 0.000001:
-		_piece_command.aim = Vector2.ZERO
-		_piece_command.reach = 0.0
-	else:
-		_piece_command.aim = offset.normalized()
-		_piece_command.reach = minf(offset.length(), HungryNetCommand.MAX_REACH)
-
-	return _piece_command
-
-
 func _simulate_monsters(commands: Dictionary, delta: float) -> void:
-	var batched := _native_tick.begin(self, motor, delta)
-	for id in player_ids():
-		var monster: HungryMonster = _monsters[id]
-
-		if not monster.alive:
-			continue
-
-		var command: GS2DCommand = commands.get(id)
-
-		if command == null:
-			command = (
-				monster.last_command if monster.last_command != null
-				else GS2DCommand.new()
-			)
-		else:
-			# Everything in here came from a client. A move vector of length 40 is not a
-			# crash, it is a player who moves forty times as fast as everyone else.
-			command.sanitise(1200.0)
-
-		# An administrator's freeze holds the whole monster, and a split, a throw or an
-		# eject is movement by another route: a frozen player who could split would cross
-		# the arena half a body at a time.
-		if is_authority and not GS2DAdminModifiers.bits_frozen(monster.admin):
-			if command.just_pressed(GS2DCommand.BUTTON_SPLIT, monster.last_command):
-				_split(monster, command)
-
-			if command.just_pressed(GS2DCommand.BUTTON_ACTION, monster.last_command):
-				_throw(monster, command)
-
-			if command.just_pressed(GS2DCommand.BUTTON_EJECT, monster.last_command):
-				_eject(monster, command)
-
-		monster.last_command = command.duplicate_command()
-
-		if batched:
-			_native_tick.queue(monster, command, _tunables_for(monster, _tick).max_speed)
-		else:
-			_roam(monster, command, delta)
-
-	if batched:
-		for monster in _native_tick.finish(_tick, is_authority):
-			_roam(monster, monster.last_command, delta)
-
-	motor.tunables = tunables
+	if not _native_tick.begin(self, motor, delta):
+		return
+	var all := monsters()
+	var asked := _native_tick.orders(all, commands, is_authority)
+	for at in range(0, asked.size(), 2):
+		var monster := all[asked[at]]
+		var pressed := asked[at + 1]
+		var command: GS2DCommand = commands[monster.id]
+		if (pressed & GS2DCommand.BUTTON_SPLIT) != 0:
+			_split(monster, command)
+		if (pressed & GS2DCommand.BUTTON_ACTION) != 0:
+			_throw(monster, command)
+		if (pressed & GS2DCommand.BUTTON_EJECT) != 0:
+			_eject(monster, command)
+	if _native_tick.roams_itself(self):
+		for monster in all:
+			if monster.alive:
+				_roam(monster, monster.last_command, delta)
+	else:
+		_native_tick.roam_all(self, all, _tick, is_authority)
 	_shed_outgrown()
 
 
 ## Moves one monster's pieces and pushes them apart. The spec of gs-sim's `GSSimHunger.roam`.
-func _roam(monster: HungryMonster, command: GS2DCommand, delta: float) -> void:
-	motor.tunables = _tunables_for(monster, _tick)
-	var pointer := pointer_of(monster, command)
-
-	for piece in monster.pieces:
-		# The monster's admin bits into every piece, every tick, on the authority only.
-		if is_authority:
-			GS2DAdminModifiers.adopt(piece.state, monster.admin)
-
-		# What a frame is drawn between, as [method simulate_piece] records it: offline
-		# every monster is simulated here, the bots included.
-		piece.drawn_two_back = piece.drawn_from
-		piece.drawn_from = piece.state.position
-
-		motor.simulate(piece.state, command_for_piece(command, piece, pointer), delta, _tick)
-		block_piece(piece)
-
-	_separate(monster, delta)
+func _roam(monster: HungryMonster, _command: GS2DCommand, _delta: float) -> void:
+	_native_tick.roam_all(self, [monster], _tick, is_authority)
 
 
-## Keeps a monster's own pieces from sitting inside each other before they may merge.
-func _separate(monster: HungryMonster, delta: float) -> void:
-	if monster.pieces.size() < 2:
-		return
-
-	for a in range(monster.pieces.size()):
-		for b in range(a + 1, monster.pieces.size()):
-			var first := monster.pieces[a]
-			var second := monster.pieces[b]
-
-			if first.can_merge(_tick) and second.can_merge(_tick):
-				continue
-
-			var offset := second.position() - first.position()
-			var distance := offset.length()
-			var wanted := first.radius() + second.radius()
-
-			if distance >= wanted:
-				continue
-
-			# A dead-centre overlap has no direction to push along, and normalising a
-			# zero vector gives zero — which leaves two pieces fused for ever. The
-			# fallback is arbitrary and deterministic, which is all it has to be.
-			var away := (
-				offset / distance if distance > 0.0001
-				else Vector2.from_angle(float(first.id) * 0.7)
-			)
-
-			var push := (wanted - distance) * 0.5 * minf(1.0, delta * 12.0)
-			first.state.position -= away * push
-			second.state.position += away * push
-
-			first.state.position = arena.clamp_position(
-				first.state.position, first.radius()
-			)
-			second.state.position = arena.clamp_position(
-				second.state.position, second.radius()
-			)
-
-
-## Food, fruit and item drops. One query per piece over one grid.
+## Food, fruit and item drops.
 func _resolve_field() -> void:
-	var rules := tunables.mass_rules
 	var touched := false
+	var meals := _native_tick.meals(self, monsters())
 
-	for piece_id in _native_tick.feeding(self, monsters(), _sorted_piece_ids):
-		var piece: HungryPiece = _pieces.get(piece_id)
+	for at in range(0, meals.size(), 2):
+		var piece: HungryPiece = _pieces.get(meals[at])
 
 		if piece == null:
 			continue
@@ -963,26 +791,20 @@ func _resolve_field() -> void:
 		if monster == null:
 			continue
 
-		# Centres, not circles: a crumb is eaten when the piece covers it, and a circle
-		# test would let a monster eat everything its edge merely brushes.
-		for grid_id in arena.grid.query_circle(
-			piece.position(), piece.radius() * rules.eat_overlap, piece.id
-		):
-			if not HungryField.is_edible(grid_id):
-				continue
+		var grid_id := meals[at + 1]
 
-			match HungryField.kind_of(grid_id):
-				HungryField.Kind.FOOD, HungryField.Kind.PLANTED:
-					if _eat_food(monster, piece, grid_id):
-						touched = true
+		match HungryField.kind_of(grid_id):
+			HungryField.Kind.FOOD, HungryField.Kind.PLANTED:
+				if _eat_food(monster, piece, grid_id):
+					touched = true
 
-				HungryField.Kind.FRUIT:
-					if _eat_fruit(monster, piece, grid_id):
-						touched = true
+			HungryField.Kind.FRUIT:
+				if _eat_fruit(monster, piece, grid_id):
+					touched = true
 
-				HungryField.Kind.ITEM:
-					if _take_item(monster, grid_id):
-						touched = true
+			HungryField.Kind.ITEM:
+				if _take_item(monster, grid_id):
+					touched = true
 
 	if touched:
 		field_changed.emit()
@@ -1065,15 +887,20 @@ func _resolve_pieces() -> void:
 	var rules := tunables.mass_rules
 	var eaten := {}
 
-	# Sorted, so two machines resolve the same collisions in the same order (dictionary order is no guarantee).
+	# In id order, so two machines resolve the same collisions in the same order (dictionary order is no guarantee).
 	# The `eaten` set because one piece can be in range of two eaters on the same tick.
-	for piece_id in _native_tick.hunting(self, monsters(), _sorted_piece_ids, _tick):
-		if eaten.has(piece_id):
+	var pairs := _native_tick.prey_pairs(self, monsters(), _tick)
+
+	for at in range(0, pairs.size(), 2):
+		var other_id := pairs[at + 1]
+
+		if eaten.has(pairs[at]) or eaten.has(other_id):
 			continue
 
-		var piece: HungryPiece = _pieces.get(piece_id)
+		var piece: HungryPiece = _pieces.get(pairs[at])
+		var victim: HungryPiece = _pieces.get(other_id)
 
-		if piece == null:
+		if piece == null or victim == null:
 			continue
 
 		var eater := monster_for(piece.owner_id)
@@ -1081,39 +908,26 @@ func _resolve_pieces() -> void:
 		if eater == null or eater.has_effect(HungryContent.FLAG_PROTECTED, _tick):
 			continue
 
+		var prey := monster_for(victim.owner_id)
+
+		if prey == null or prey.has_effect(HungryContent.FLAG_PROTECTED, _tick):
+			continue
+
+		if not can_be_harmed(prey.id):
+			continue
+
 		# The maw fruit lowers the ratio rather than raising the eater's mass: raising
 		# the mass would also make them slower and wider, which is not what eating a
 		# fruit called "maw" should do.
-		var ratio := rules.eat_ratio * eater.eat_ratio_multiplier(_tick)
+		if piece.mass() < victim.mass() * rules.eat_ratio * eater.eat_ratio_multiplier(_tick):
+			continue
 
-		for other_id in arena.grid.query_circle(
-			piece.position(), piece.radius() * rules.eat_overlap, piece.id
-		):
-			if other_id >= HungryField.PIECE_ID_LIMIT or eaten.has(other_id):
-				continue
+		if piece.position().distance_to(victim.position()) \
+				> piece.radius() * rules.eat_overlap:
+			continue
 
-			var victim: HungryPiece = _pieces.get(other_id)
-
-			if victim == null or victim.owner_id == piece.owner_id:
-				continue
-
-			var prey := monster_for(victim.owner_id)
-
-			if prey == null or prey.has_effect(HungryContent.FLAG_PROTECTED, _tick):
-				continue
-
-			if not can_be_harmed(prey.id):
-				continue
-
-			if piece.mass() < victim.mass() * ratio:
-				continue
-
-			if piece.position().distance_to(victim.position()) \
-					> piece.radius() * rules.eat_overlap:
-				continue
-
-			eaten[other_id] = true
-			_absorb(piece, victim, rules)
+		eaten[other_id] = true
+		_absorb(piece, victim, rules)
 
 
 ## Whether [param player_id] may be eaten, burst, hit or hunted now. False only while their
@@ -1307,7 +1121,7 @@ func _delay_merge(parent: HungryPiece, child: HungryPiece) -> void:
 
 ## Merges a monster's own pieces back together once their delay has passed.
 func _resolve_merges() -> void:
-	for monster in _native_tick.merging(self, monsters(), _tick):
+	for monster in _native_tick.merging(monsters(), _tick):
 		if monster.piece_count() < 2:
 			continue
 
@@ -1419,42 +1233,16 @@ func _eject(monster: HungryMonster, command: GS2DCommand) -> int:
 
 
 func _resolve_projectiles() -> void:
-	for shot in projectiles():
-		if shot.resolved:
-			continue
-
+	var shots := projectiles()
+	if shots.is_empty():
+		return
+	var landed := _native_tick.landings(self, shots, monsters(), _tick)
+	for i in range(0, landed.size(), 3):
+		var shot := shots[landed[i]]
 		var at := shot.position_at(_tick, tick_rate)
-
-		if not arena.bounds.has_point(at) or shot.expired(_tick, tick_rate):
-			_land(shot, arena.clamp_position(at, HungryContent.THROW_RADIUS), 0)
-			continue
-
-		# A lure is not aimed at a person and passes through everybody. Resolving it on
-		# contact would make it a worse pepper rather than a different item.
-		if shot.item == HungryContent.ITEM_LURE:
-			continue
-
-		var hit := 0
-
-		for grid_id in arena.grid.query_overlapping(at, HungryContent.THROW_RADIUS):
-			if grid_id >= HungryField.PIECE_ID_LIMIT:
-				continue
-
-			var piece: HungryPiece = _pieces.get(grid_id)
-
-			if piece == null or piece.owner_id == shot.thrower_id:
-				continue
-
-			var victim := monster_for(piece.owner_id)
-
-			if victim == null or victim.has_effect(HungryContent.FLAG_PROTECTED, _tick):
-				continue
-
-			hit = piece.owner_id
-			break
-
-		if hit != 0:
-			_land(shot, at, hit)
+		if landed[i + 1] == 0:
+			at = arena.clamp_position(at, HungryContent.THROW_RADIUS)
+		_land(shot, at, landed[i + 2])
 
 
 func _land(shot: HungryProjectile, at: Vector2, hit_player: int) -> void:
@@ -1542,45 +1330,12 @@ func _refill_field() -> void:
 
 ## Copies each monster's effect bits onto its pieces, and marks the rider.
 func _sync_flags() -> void:
-	_masses = _native_tick.sweep(self, monsters(), _tick)
-	if not _masses.is_empty():
-		return
-	for monster in monsters():
-		monster.flags = monster.effect_flags(_tick)
-
-		var rider := monster.rider_piece()
-
-		for piece in monster.pieces:
-			_apply_flags(monster, piece, rider)
-
-
-func _apply_flags(
-	monster: HungryMonster,
-	piece: HungryPiece,
-	rider: HungryPiece = null
-) -> void:
-	var carrier := rider if rider != null else monster.rider_piece()
-	var bits := monster.flags
-
-	if carrier != null and carrier.id == piece.id:
-		bits |= HungryContent.FLAG_RIDER
-
-	if piece.can_merge(_tick):
-		bits |= HungryContent.FLAG_MERGE_READY
-
-	if piece.state.has_flag(HungryContent.FLAG_BURST):
-		bits |= HungryContent.FLAG_BURST
-
-	piece.state.flags = bits
+	_masses = _native_tick.sweep(monsters(), _tick)
 
 
 ## Keeps the scoreboard's score in step with mass.
 func _sync_scores() -> void:
-	var all := monsters()
-	for at in all.size():
-		var record := match_node.scoreboard.find(str(all[at].id))
-		if record != null:
-			record.score = int(_masses[at] if at < _masses.size() else all[at].mass())
+	_native_tick.scores(monsters(), _masses, match_node.scoreboard._records)
 
 
 func _on_respawn_due(key: String, _spawn: GSSpawnPoint, _tick_value: int) -> void:
@@ -1590,37 +1345,13 @@ func _on_respawn_due(key: String, _spawn: GSSpawnPoint, _tick_value: int) -> voi
 ## Everything a player should be told about: pieces and food in their view.
 func interest_for(player_id: int, limit: int = 420) -> Array[int]:
 	var monster := monster_for(player_id)
-
 	if monster == null or not monster.alive:
 		return []
-
-	var origin := monster.centre()
-	var extent := arena.interest_extent * maxf(1.0, monster.spread_radius() / 95.0)
-
-	var found := arena.grid.query_rect(Rect2(origin - extent, extent * 2.0))
-
-	if found.size() <= limit:
-		return found
-
-	var near: Array[int] = []
-	var far: Array[int] = []
-
-	for grid_id in found:
-		if grid_id < HungryField.PIECE_ID_LIMIT:
-			near.append(grid_id)
-		else:
-			far.append(grid_id)
-
-	if near.size() >= limit:
-		return near.slice(0, limit)
-
-	var out := near
-	out.append_array(far.slice(0, limit - near.size()))
-	return out
+	return _native_tick.interest(self, monster, 95.0, limit)
 
 
 func leaderboard(count: int = 10) -> Array[HungryMonster]:
-	return HungryWorldNative.leaders(monsters(), count)
+	return _native_tick.leaders(monsters(), count)
 
 
 func current_tick() -> int:

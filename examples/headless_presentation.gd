@@ -898,7 +898,6 @@ func _test_a_fall() -> void:
 	var rider := Node2D.new()
 	falls.add_child(rider)
 	falls.rider_fn = func(_id: int) -> Node2D: return rider
-	falls.alive_fn = func(_id: int) -> bool: return false
 	var piece := HungryPiece.new()
 	piece.owner_id = 5
 	piece.state = GS2DState.new()

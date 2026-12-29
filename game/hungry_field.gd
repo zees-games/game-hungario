@@ -1,6 +1,7 @@
 extends RefCounted
 
 const HungryContent := preload("hungry_content.gd")
+const HungryLayoutNative := preload("hungry_layout_native.gd")
 const HungryField := preload("hungry_field.gd")
 
 ## Everything edible in the world, and the one id space it shares with the monsters.
@@ -302,22 +303,14 @@ func reseed(new_seed: int) -> void:
 	_removed.clear()
 
 
-## Places up to each field's budget. Returns the grid ids placed.
+## Places up to each field's budget. Returns the grid ids placed. gs-sim's [code]GSSimHungerLevel[/code] does the
+## three scatters in one call.
 func refill() -> Array[int]:
 	var out: Array[int] = []
-
-	for index in food.refill():
-		out.append(FOOD_ID_BASE + index)
-
-	for index in fruit.refill():
-		out.append(FRUIT_ID_BASE + index)
-
-	for index in items.refill():
-		out.append(ITEM_ID_BASE + index)
-
-	for grid_id in out:
-		_note_added(grid_id)
-
+	var level := HungryLayoutNative.level()
+	if level != null:
+		# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a tick)
+		out.assign(level.call(&"refill", self))
 	return out
 
 

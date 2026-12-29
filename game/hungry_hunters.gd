@@ -350,8 +350,7 @@ func tick(delta: float) -> void:
 	_keep_nav_current()
 
 	# The candidate list is built once per tick, before the hunters run: once rather than per hunter to save allocations, and before so it holds where everybody is, not was.
-	spawner.set_candidates(_candidates())
-	_report_stress()
+	_tell_of_players()
 
 	spawner.tick(delta)
 	director.tick(delta)
@@ -389,53 +388,7 @@ static func nav_for(layout: HungryLayout, bounds: Rect2) -> GSNpcNavData:
 		layout.blocks,
 	])
 
-	if LayoutNative.fill_nav(data, layout, HungryLayout, bounds, NAV_CLEARANCE, NAV_SPACING):
-		return data
-
-	var inner := bounds.grow(-NAV_CLEARANCE)
-	var columns := int(floor(inner.size.x / NAV_SPACING)) + 1
-	var rows := int(floor(inner.size.y / NAV_SPACING)) + 1
-	var index_at := PackedInt32Array()
-	index_at.resize(columns * rows)
-	index_at.fill(-1)
-
-	for row in range(rows):
-		for column in range(columns):
-			var at := inner.position + Vector2(column, row) * NAV_SPACING
-
-			if not layout.blocked(at, NAV_CLEARANCE):
-				index_at[row * columns + column] = data.add_point(GSNpcInstance.to_plane(at))
-
-	# Four of the eight directions from each point, so each edge is added once; the graph
-	# makes every edge two-way.
-	var steps := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]
-
-	for row in range(rows):
-		for column in range(columns):
-			var here := index_at[row * columns + column]
-
-			if here < 0:
-				continue
-
-			for step in steps:
-				var c: int = column + step.x
-				var r: int = row + step.y
-
-				if c < 0 or c >= columns or r >= rows:
-					continue
-
-				var there := index_at[r * columns + c]
-
-				if there < 0:
-					continue
-
-				if layout._clear_line(
-					GSNpcInstance.from_plane(data.points[here]),
-					GSNpcInstance.from_plane(data.points[there]),
-					NAV_CLEARANCE, NAV_SPACING * 0.5
-				):
-					data.connect_points(here, there)
-
+	LayoutNative.fill_nav(data, layout.blocks, bounds, NAV_CLEARANCE, NAV_SPACING)
 	return data
 
 
@@ -463,18 +416,23 @@ func _keep_out_of_the_level() -> void:
 	if world == null or world.layout == null or world.layout.is_empty():
 		return
 
+	var bodies := _hunter_bodies()
+	if bodies == null:
+		return
 	var bounds := world.arena.bounds if world.arena != null else Rect2()
+	bodies.keep_hunters_clear(spawner.all_npcs(), _kind_masses, bounds, world.layout.blocks)
 
-	for npc in spawner.all_npcs():
-		if not npc.is_alive() or not (npc.node is Node2D):
-			continue
 
-		var body := npc.node as Node2D
-		var radius := radius_of(npc.def.id) if npc.def != null else 0.0
-		var clear := world.layout.nearest_clear(body.global_position, radius, bounds)
+## gs-sim's one call over every hunter's body; null without the library.
+var _bodies: RefCounted = null
+var _bodies_asked := false
 
-		if not clear.is_equal_approx(body.global_position):
-			body.global_position = clear
+
+func _hunter_bodies() -> RefCounted:
+	if not _bodies_asked:
+		_bodies_asked = true
+		_bodies = GSNativeHooks.make(&"GSSimHungerBody", "hunters pass through rocks and are drawn where they spawned")
+	return _bodies
 
 
 var _tags: Dictionary[int, StringName] = {}
@@ -488,132 +446,69 @@ func _tag(id: int) -> StringName:
 	return _tags[id]
 
 
-## Everybody a hunter might notice, as gs-npc's candidates.
-func _candidates() -> Array:
-	var out: Array = []
+## The players [member _told_names] names, in its order.
+var _told_ids := PackedInt64Array()
+var _told_names: Array[StringName] = []
 
-	for monster in world.monsters():
-		if not monster.alive or monster.piece_count() == 0:
-			continue
-
-		out.append(GSNpcSenses.Candidate.new(
-			_tag(monster.id),
-			GSNpcInstance.to_plane(monster.centre()),
-			&"player",
-			# Loudness: a hunter notices the leader from across the arena and a new player not at all.
-			clampf(monster.mass() / 4000.0, 0.0, 1.0)
-		))
-
-	return out
+## Each kind's mass, for the kinds that have spawned.
+var _kind_masses: Dictionary[StringName, float] = {}
 
 
-## What the director measures its phases against.
-func _report_stress() -> void:
-	var monsters := world.monsters()
-	var pressures := LayoutNative.pressures(self, HungryHunters, monsters, _hunters.values(), mass_of, eat_ratio(), PRESSURE_REACH)
-	for i in monsters.size():
-		var monster := monsters[i]
-		if not monster.alive or monster.piece_count() == 0:
-			director.forget_player(_tag(monster.id))
-			continue
+## Tells the spawner who a hunter may notice, and the director how hunted each of them is.
+func _tell_of_players() -> void:
+	var seen := _native.hunted(world.monsters(), _hunters, _kind_masses, eat_ratio(), PRESSURE_REACH)
+	var ids: PackedInt64Array = seen[0]
 
-		director.report_player(
-			_tag(monster.id),
-			GSNpcInstance.to_plane(monster.centre()),
-			pressures[i] if not pressures.is_empty() else _pressure_on(monster)
-		)
+	if ids != _told_ids:
+		for id in _told_ids:
+			if not ids.has(id):
+				director.forget_player(_tag(id))
+		_told_ids = ids
+		_told_names = []  # perf-lint: allow alloc only when somebody joins, leaves, dies or comes back
+		for id in ids:
+			_told_names.append(_tag(id))
 
-
-## One minus how hunted somebody is, in the range the director calls health.
-func _pressure_on(monster: HungryMonster) -> float:
-	var worst := 0.0
-	var here := monster.centre()
-	var ratio := eat_ratio()
-
-	for entry in _hunters.values():
-		var state: Dictionary = entry
-
-		if not bool(state["alive"]):
-			continue
-
-		var kind: StringName = state["kind"]
-
-		# Only something that could actually eat them. A lurker that a player is about to
-		# swallow is not pressure, and counting it would make the director back off
-		# exactly when the player is winning.
-		if mass_of(kind) < monster.mass() * ratio:
-			continue
-
-		var distance: float = here.distance_to(state["at"])
-		worst = maxf(worst, clampf(1.0 - distance / PRESSURE_REACH, 0.0, 1.0))
-
-	return 1.0 - worst
-
-
-
-## The living hunters' wire ids from the first that reaches somebody on: none before it can meet anybody.
-func _reaching() -> Array[int]:
-	var ids: Array[int] = []  # perf-lint: allow alloc one a tick, as the keys it stands in for
-	var places := PackedVector2Array()
-	var reaches := PackedFloat64Array()
-	for wire_id: int in _hunters:
-		var state: Dictionary = _hunters[wire_id]  # perf-lint: allow untyped_array a hunter's fields differ in type
-		if state["alive"]:
-			ids.append(wire_id)
-			places.push_back(state["at"])
-			reaches.push_back(state["radius"])
-	if ids.is_empty():
-		return ids
-	var first := _native.first_contact(world, world.monsters(), places, reaches)
-	if first < 0:
-		ids.clear()
-	return ids.slice(first) if first > 0 else ids
+	spawner.set_candidate_rows(_told_names, seen[1], seen[2], &"player")
+	director.report_rows(_told_names, seen[1], seen[3])
 
 
 ## A hunter and a monster meeting. The same ratio everything else in this game uses.
 func _resolve_eating() -> void:
-	var ratio := eat_ratio()
+	var monsters := world.monsters()
+	var met := _native.bites(monsters, _hunters, _kind_masses, eat_ratio())
 
-	for wire_id in _reaching():
-		var state: Dictionary = _hunters[wire_id]
+	for i in range(0, met.size(), 4):
+		var wire_id := met[i]
+		var state: Dictionary = _hunters.get(wire_id, {})
+		var monster := monsters[met[i + 1]]
+		var piece := world.piece_for(met[i + 2])
 
-		if not bool(state["alive"]):
+		# An earlier meeting this tick may have ended any of the three.
+		if not bool(state.get("alive", false)) or not monster.alive or piece == null:
+			continue
+		if not world.can_be_harmed(monster.id):
 			continue
 
 		var kind: StringName = state["kind"]
-		var hunter_mass := mass_of(kind)
-		var at: Vector2 = state["at"]
-		var reach: float = state["radius"]
 
-		for monster in world.monsters():
-			if not monster.alive or not world.can_be_harmed(monster.id):
-				continue
-
-			for piece in monster.pieces:
-				if at.distance_to(piece.position()) > reach + piece.radius():
-					continue
-
-				if hunter_mass >= piece.mass() * ratio:
-					# The hunter eats the piece. Reported rather than done here: what
-					# "lose a piece" means — dying, splitting, respawning — is the
-					# world's, exactly as [GSTimer] never moves a player.
-					GSLog.debug(CHANNEL, "a hunter ate a piece", {
-						"hunter": int(wire_id), "kind": String(kind),
-						"player": monster.id, "mass": snappedf(piece.mass(), 0.1),
-					})
-					piece_hunted.emit(monster.id, piece.mass())
-					world.devour_piece(piece.id, at)
-					break
-				elif piece.mass() >= hunter_mass * ratio:
-					# The player eats the hunter through the spawner's own death path, so the population budget, the director's count and the removal event agree.
-					GSLog.debug(CHANNEL, "a player ate a hunter", {
-						"hunter": int(wire_id), "kind": String(kind), "player": monster.id,
-					})
-					var instance_id := int(_instance_of_wire.get(wire_id, 0))
-					spawner.report_death(instance_id, StringName(str(monster.id)))
-					world.feed_player(monster.id, hunter_mass)
-					break
-
+		if met[i + 3] == 0:
+			# The hunter eats the piece. Reported rather than done here: what
+			# "lose a piece" means — dying, splitting, respawning — is the
+			# world's, exactly as [GSTimer] never moves a player.
+			GSLog.debug(CHANNEL, "a hunter ate a piece", {
+				"hunter": wire_id, "kind": String(kind),
+				"player": monster.id, "mass": snappedf(piece.mass(), 0.1),
+			})
+			piece_hunted.emit(monster.id, piece.mass())
+			world.devour_piece(piece.id, state["at"])
+		else:
+			# The player eats the hunter through the spawner's own death path, so the population budget, the director's count and the removal event agree.
+			GSLog.debug(CHANNEL, "a player ate a hunter", {
+				"hunter": wire_id, "kind": String(kind), "player": monster.id,
+			})
+			var instance_id := int(_instance_of_wire.get(wire_id, 0))
+			spawner.report_death(instance_id, StringName(str(monster.id)))
+			world.feed_player(monster.id, mass_of(kind))
 
 
 func _on_spawned(npc: GSNpcInstance) -> void:
@@ -631,6 +526,7 @@ func _on_spawned(npc: GSNpcInstance) -> void:
 		var _put := world.player_stack.classify(npc.node, &"enemy")
 
 	_wire_of_instance[npc.instance_id] = wire_id
+	_kind_masses[npc.def.id] = mass_of(npc.def.id)
 	_instance_of_wire[wire_id] = npc.instance_id
 	_hunters[wire_id] = {
 		"kind": npc.def.id,
@@ -669,14 +565,11 @@ func _on_removed(npc: GSNpcInstance, reason: StringName) -> void:
 
 
 func _broadcast_all() -> void:
+	var bodies := _hunter_bodies()
+	if bodies != null:
+		bodies.place_hunters(_hunters, _instance_of_wire, spawner.all_npcs())
+
 	for wire_id in _hunters.keys():
-		var state: Dictionary = _hunters[wire_id]
-		var instance_id := int(_instance_of_wire.get(wire_id, 0))
-		var npc := spawner.get_npc(instance_id)
-
-		if npc != null and npc.is_alive():
-			state["at"] = npc.position_2d()
-
 		hunter_changed.emit(int(wire_id))
 
 	# The dead ones, once each. They have been announced now.

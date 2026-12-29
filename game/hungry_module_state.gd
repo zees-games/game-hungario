@@ -150,6 +150,8 @@ var _stat_keys: Dictionary = {}
 
 ## player id -> display name, for the bots.
 var _bots: Dictionary = {}
+## id -> the [GS2DCommand] each bot is driven through, rewritten in place every tick.
+var _bot_commands: Dictionary[int, GS2DCommand] = {}
 
 var _next_bot_id: int = BOT_ID_BASE
 
@@ -514,21 +516,22 @@ func _drive_bots() -> void:
 		wanted = _quota.wanted(humans, slots)
 
 	# gs-bot's roster: named from its pool, never a person's name, newest out first.
+	# The names in use are asked for only on the ticks that add one.
 	var taken: Array = []
-	for id in world.player_ids():
-		var someone := world.monster_for(id)
-		if someone != null:
-			taken.append(someone.display_name)
+	if wanted > _bots.size():
+		for id in world.player_ids():
+			var someone := world.monster_for(id)
+			if someone != null:
+				taken.append(someone.display_name)
 	var _kept := _roster.keep(wanted, _bots.keys(), _add_bot, _remove_bot, taken)
 
-	var wants := HungryBot.commands_by_id(world, PackedInt64Array(_bots.keys()), tick)
-
-	for bot_id in wants:
-		hbridge.note_command(int(bot_id), wants[bot_id])
+	HungryBot.drive(world, _bot_commands, tick)
+	hbridge.note_commands(_bot_commands)
 
 func _remove_bot(doomed: Variant) -> void:
 	world.remove_player(int(doomed))
 	var _gone := _bots.erase(doomed)
+	var _unmanned := _bot_commands.erase(int(doomed))
 
 ## Adds one bot called [param display_name]; its id, or 0 when the bridge refused.
 func _add_bot(display_name: String) -> int:
@@ -567,6 +570,7 @@ func _add_bot(display_name: String) -> int:
 		log_warn("a bot loadout was not legal", {"error": str(legal.error)})
 
 	_bots[bot_id] = display_name
+	_bot_commands[bot_id] = GS2DCommand.new()
 	return bot_id
 
 func bot_count() -> int:

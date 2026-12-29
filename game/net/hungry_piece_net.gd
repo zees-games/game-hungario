@@ -1,8 +1,8 @@
 extends GSNetBehaviour
 
 const HungryNetBridge := preload("hungry_net_bridge.gd")
-const HungryNetCommand := preload("hungry_net_command.gd")
 const HungryMonster := preload("../hungry_monster.gd")
+const HungryContent := preload("../hungry_content.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 
 ## The thirty lines [GS2DNetSync] says belong in the game.
@@ -43,7 +43,42 @@ var net_beacon: bool = false
 var last_state_tick: int = -1
 
 
+static var _shared_work: RefCounted = null
+static var _shared_seat: RefCounted = null
+
+## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
+## methods below are for a script that calls or extends them.
+var _work: RefCounted = _player_work()
+
+
+## One object for every behaviour, or null without the library.
+static func _player_work() -> RefCounted:
+	if _shared_work == null:
+		var native := GSNativeHooks.make(&"GSSimHungryPieceWork", "players do not tick")
+		var work := GSNativeHooks.make(&"GSSimNetPlayerWork", "players take no input and do not tick")
+
+		if native != null and work != null and _seat() != null:
+			native.seats(_seat())
+			work.input_by(native, &"apply_input", false)
+			work.step_by(native, &"simulate", GS2DNetSync)
+			_shared_work = work
+
+	return _shared_work
+
+
+## What copies a piece to and from the wire, one for every behaviour, or null without the library.
+static func _seat() -> RefCounted:
+	if _shared_seat == null:
+		_shared_seat = GSNativeHooks.make(&"GSSimHungryPieceSeat", "pieces do not reach the wire")
+
+		if _shared_seat != null:
+			_shared_seat.setup(HungryContent.EFFECT_MASK)
+
+	return _shared_seat
+
+
 func _register_net_vars() -> void:
+	use_net_work(_work, "hungry_piece_net.gd")
 	for spec in GS2DNetSync.specs():
 		var property: StringName = spec["property"]
 		var declaration: GSNetVar = null
@@ -112,19 +147,8 @@ func _register_net_vars() -> void:
 ## it came from a client. It is handed to the bridge rather than kept here, because a
 ## monster's command belongs to the monster and not to each of its sixteen pieces.
 func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	var command := input as HungryNetCommand
-
-	if command == null or bridge == null or piece == null:
-		return
-
-	bridge.note_command(piece.owner_id, command.command)
-
-	# A replay hands each tick its own recorded command; predict_piece reads the monster's last one.
-	if identity != null and not identity.is_authoritative:
-		var monster := _monster()
-
-		if monster != null:
-			monster.last_command = command.command.duplicate_command()
+	if _work != null:
+		_work.apply_input(self, input)
 
 
 # --- Simulation ------------------------------------------------------------
@@ -145,16 +169,8 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 ## deliberate and it is the one place this game's prediction is knowingly incomplete —
 ## see [method HungryNetBridge.client_tick].
 func _net_simulate(tick: int, delta: float) -> void:
-	if piece == null:
-		return
-
-	if identity != null and identity.is_authoritative:
-		if bridge != null:
-			bridge.ensure_world_ticked(tick)
-	elif bridge != null:
-		bridge.predict_piece(piece, tick, delta)
-
-	pull()
+	if _work != null:
+		_work.simulate(self, tick, delta)
 
 
 ## Copies the simulation into the replicated properties, and onto the node.
@@ -162,30 +178,16 @@ func _net_simulate(tick: int, delta: float) -> void:
 ## The node's position is not decoration: [method GSNetIdentity.world_position] reads it
 ## and that is what interest management and prioritisation are computed from. A piece
 ## whose node never moved would be judged relevant from wherever it spawned.
+##
+## A beaconed monster is relevant to everybody, wherever it is: the beacon's whole job is
+## that the arena can find this player, and a client whose view rectangle had cut them
+## would receive neither the flag nor the position to draw it at. On the authority only:
+## relevance is the server's decision, and a client's copy of the flag decides nothing.
 func pull() -> void:
-	if piece == null:
-		return
+	var seat := _seat()
 
-	GS2DNetSync.pull(piece.state, self)
-
-	var monster := _monster()
-
-	if monster != null:
-		net_blind = monster.blinded
-		net_beacon = monster.beacon
-
-		# A beaconed monster is relevant to everybody, wherever it is. The beacon's whole
-		# job is that the arena can find this player, and a client whose view rectangle had
-		# cut them would receive neither the flag nor the position to draw it at — a beacon
-		# that works everywhere except across the arena. On the authority only: relevance
-		# is the server's decision, and a client's copy of the flag decides nothing.
-		if identity != null and identity.is_authoritative:
-			identity.always_relevant = monster.beacon
-
-	var node := identity.entity as Node2D if identity != null else null
-
-	if node != null:
-		node.position = piece.state.position
+	if seat != null:
+		seat.pull(self, null)
 
 
 ## Copies received state back into the simulation. Receiving side.
@@ -197,40 +199,23 @@ func pull() -> void:
 ## The radius is [i]derived[/i] from the received mass rather than replicated. Sending
 ## both would let them disagree by a rounding error and put a monster's eat radius and
 ## its drawn radius in different places.
+##
+## The effect bits belong to the monster, not to this piece: speed is a property of the
+## whole set, and reading it off the replicated flags is what lets a client predict a
+## rushing or frosted monster at the right speed. See [member HungryMonster.flags]. Every
+## piece carries the same blind and beacon bits; a non-owner never receives `net_blind`
+## and always writes false, which is the point of it being owner-only.
+##
+## [b]The node is not moved on the owning client.[/b] There it is where the prediction drew
+## it, and [GSNetPredictor] measures a correction as how far reconciling moved it: moving it
+## to the snapshot first made every reconcile measure the replay itself (one tick of
+## motion, 2.0 units) as a correction, 0.968 of snapshots. The replay's own `pull` puts it
+## where the reconciled piece is.
 func _net_state_applied(tick: int) -> void:
-	if piece == null:
-		return
+	var seat := _seat()
 
-	last_state_tick = tick
-
-	var rules: GS2DMassRules = bridge.mass_rules() if bridge != null else null
-	GS2DNetSync.push(self, piece.state, rules)
-
-	# The effect bits belong to the monster, not to this piece: speed is a property of the
-	# whole set, every piece of one monster carries the same set, and reading it off the
-	# replicated flags is what lets a client predict a rushing or frosted monster at the
-	# right speed. See [member HungryMonster.flags].
-	if bridge != null and bridge.world != null:
-		var monster := bridge.world.monster_for(piece.owner_id)
-
-		if monster != null:
-			monster.adopt_flags(net_flags)
-			# Every piece carries the same two bits, so whichever arrives last says the
-			# same thing. A non-owner never receives `net_blind` and so always writes false
-			# here, which is the point of it being owner-only.
-			monster.blinded = net_blind
-			monster.beacon = net_beacon
-
-	# [b]Not on the owning client.[/b] There the node is where the prediction drew it, and
-	# [GSNetPredictor] measures a correction as how far reconciling moved it: moving it
-	# to the snapshot first made every reconcile measure the replay itself -- one tick of
-	# motion, 2.0 units -- as a correction, 0.968 of snapshots. The replay's own `pull`
-	# puts the node where the reconciled piece is. Every other game in the family has
-	# the same guard.
-	var node := identity.entity as Node2D if identity != null else null
-
-	if node != null and not identity.is_predicted():
-		node.position = piece.state.position
+	if seat != null:
+		seat.applied(self, tick)
 
 
 ## Copies the interpolated position into the simulation, every frame, on a remote piece.
@@ -247,23 +232,10 @@ func _net_state_applied(tick: int) -> void:
 ## would rewind a prediction to a tick the server never sent. gs-net does not call this
 ## on a predicted entity for the same reason.
 func _net_interpolated(_tick: int) -> void:
-	if piece == null:
-		return
+	var seat := _seat()
 
-	var rules: GS2DMassRules = bridge.mass_rules() if bridge != null else null
-	GS2DNetSync.push(self, piece.state, rules)
-
-	var node := identity.entity as Node2D if identity != null else null
-
-	if node != null:
-		node.position = piece.state.position
-
-
-func _monster() -> HungryMonster:
-	if piece == null or bridge == null or bridge.world == null or not is_instance_valid(bridge.world):
-		return null
-
-	return bridge.world.monster_for(piece.owner_id)
+	if seat != null:
+		seat.interpolated(self)
 
 
 func describe() -> Dictionary:

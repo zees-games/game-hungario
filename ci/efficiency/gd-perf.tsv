@@ -1,6 +1,5 @@
 # gd-perf
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-game/client/hungry_beacon.gd::draw_pointer::alloc	1
 game/client/hungry_browser.gd::_add_site_listing::alloc	2
 game/client/hungry_browser.gd::_add_site_listing::string_build	1
 game/client/hungry_browser.gd::_apply_filter::string_build	1
@@ -51,7 +50,6 @@ game/client/hungry_content_source.gd::_watch_cloud::dynamic_call	1
 game/client/hungry_content_source.gd::adopt_mount::alloc	1
 game/client/hungry_content_source.gd::adopt_mount::string_build	1
 game/client/hungry_content_source.gd::describe::untyped_array	1
-game/client/hungry_fall.gd::_drive_rider::dynamic_call	1
 game/client/hungry_fall.gd::_release_rider::dynamic_call	1
 game/client/hungry_fall.gd::describe::untyped_array	1
 game/client/hungry_fall.gd::start::alloc	2
@@ -111,11 +109,8 @@ game/client/hungry_presentation.gd::_apply_chat_visibility::string_build	1
 game/client/hungry_presentation.gd::_local_commands::singleton_lookup	1
 game/client/hungry_presentation.gd::fx_catalogue::string_build	2
 game/client/hungry_renderer.gd::<members>::untyped_array	2
-game/client/hungry_renderer.gd::_draw_hazards::untyped_array	1
 game/client/hungry_renderer.gd::_draw_hunters::untyped_array	1
 game/client/hungry_renderer.gd::describe::untyped_array	1
-game/client/hungry_renderer.gd::present_beacons::alloc	1
-game/client/hungry_renderer.gd::present_beacons::emit_in_loop	1
 game/client/hungry_rider.gd::<members>::untyped_array	2
 game/client/hungry_rider.gd::_draw_part::alloc	1
 game/client/hungry_rider.gd::_dress::dynamic_call	2

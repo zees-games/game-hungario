@@ -1,6 +1,7 @@
 extends Node2D
 
 const HungryFall := preload("hungry_fall.gd")
+const HungryFallNative := preload("hungry_fall_native.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 
 ## Where this client's eaten monsters go down: the 2D counterpart of gs-player-char's
@@ -38,8 +39,8 @@ var local_cap: int = -1
 ## [code]rider_fn.call(player_id) -> Node2D[/code]: the rider the renderer drew for them.
 var rider_fn: Callable = Callable()
 
-## [code]alive_fn.call(player_id) -> bool[/code]: whether they are back.
-var alive_fn: Callable = Callable()
+## The [HungryWorld] the dead come back into; null is nobody coming back.
+var world: Object = null
 
 ## [code]colour_fn.call(player_id) -> Color[/code]: their monster's colour.
 var colour_fn: Callable = Callable()
@@ -47,6 +48,24 @@ var colour_fn: Callable = Callable()
 ## player id -> {at, radius, msec}
 var _lost: Dictionary = {}
 var _live: Array = []
+
+
+## Every fall's step and picture in one gs-sim call each, on this node: under the riders, as the falls are.
+func _process(delta: float) -> void:
+	if _live.is_empty():
+		return
+	var canvas := HungryFallNative.canvas()
+	# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+	if canvas != null and canvas.call(&"falls_advance", _live, world, delta) == 0:
+		_live.clear()
+	queue_redraw()
+
+
+func _draw() -> void:
+	var canvas := HungryFallNative.canvas()
+	if canvas != null and not _live.is_empty():
+		# perf-lint: allow dynamic_call (gs-sim is asked by name; one call a frame)
+		canvas.call(&"falls_draw", self, _live)
 
 
 ## A piece left the world: remember where it was, in case it was somebody's last.
@@ -103,7 +122,7 @@ func fall(player_id: int, death: GSPlayerDeath) -> Node2D:
 	made.radius = float(lost["radius"])
 	made.colour = colour_fn.call(player_id) if colour_fn.is_valid() else Color.WHITE
 	made.rider = rider
-	made.alive_fn = alive_fn
+	made.world = world
 	made.sound.connect(_on_sound)
 	add_child(made)
 	made.start(rules)
@@ -142,6 +161,7 @@ func clear() -> void:
 			(body as Node).queue_free()
 	_live.clear()
 	_lost.clear()
+	queue_redraw()
 
 
 func _on_sound(id: StringName, at: Vector2, volume: float) -> void:

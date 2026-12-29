@@ -1,9 +1,5 @@
 # gd-native
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-game/client/hungry_beacon.gd::advance::hot_gdscript	5
-game/client/hungry_beacon.gd::draw_pointer::hot_gdscript	27
-game/client/hungry_beacon.gd::draw_ring::hot_gdscript	10
-game/client/hungry_beacon.gd::phase::hot_gdscript	1
 game/client/hungry_bindings.gd::make::hot_gdscript	13
 game/client/hungry_browser.gd::_add_site_listing::hot_gdscript	14
 game/client/hungry_browser.gd::_apply_filter::hot_gdscript	4
@@ -59,21 +55,7 @@ game/client/hungry_content_source.gd::resolve_part::hot_gdscript	7
 game/client/hungry_crumbs.gd::draw_next::hot_gdscript	8
 game/client/hungry_crumbs.gd::look::hot_gdscript	12
 game/client/hungry_emotes.gd::figure::hot_gdscript	7
-game/client/hungry_fall.gd::_air_time::hot_gdscript	1
-game/client/hungry_fall.gd::_alpha::hot_gdscript	3
-game/client/hungry_fall.gd::_crumpled::hot_gdscript	9
-game/client/hungry_fall.gd::_disc::hot_gdscript	5
-game/client/hungry_fall.gd::_draw::hot_gdscript	33
-game/client/hungry_fall.gd::_drive_rider::hot_gdscript	33
-game/client/hungry_fall.gd::_ease::hot_gdscript	2
-game/client/hungry_fall.gd::_flattened::hot_gdscript	11
-game/client/hungry_fall.gd::_height::hot_gdscript	5
-game/client/hungry_fall.gd::_land_time::hot_gdscript	12
-game/client/hungry_fall.gd::_launch_distance::hot_gdscript	3
-game/client/hungry_fall.gd::_process::hot_gdscript	1
 game/client/hungry_fall.gd::_release_rider::hot_gdscript	9
-game/client/hungry_fall.gd::_rider_point::hot_gdscript	16
-game/client/hungry_fall.gd::_slide::hot_gdscript	3
 game/client/hungry_fall.gd::advance::hot_gdscript	17
 game/client/hungry_fall.gd::expire::hot_gdscript	5
 game/client/hungry_fall.gd::start::hot_gdscript	32
@@ -128,7 +110,6 @@ game/client/hungry_renderer.gd::_draw_name::hot_gdscript	14
 game/client/hungry_renderer.gd::_draw_projectiles::hot_gdscript	6
 game/client/hungry_renderer.gd::_draw_threat::hot_gdscript	10
 game/client/hungry_renderer.gd::_draw_wall::hot_gdscript	3
-game/client/hungry_renderer.gd::_place_rider::hot_gdscript	15
 game/client/hungry_renderer.gd::_process::hot_gdscript	3
 game/client/hungry_renderer.gd::_schema::hot_gdscript	3
 game/client/hungry_renderer.gd::_view::hot_gdscript	3
@@ -141,7 +122,6 @@ game/client/hungry_rider.gd::_draw::hot_gdscript	10
 game/client/hungry_rider.gd::_draw_part::hot_gdscript	48
 game/client/hungry_rider.gd::_dress::hot_gdscript	2
 game/client/hungry_rider.gd::_rebuild::hot_gdscript	28
-game/client/hungry_rider.gd::animate::hot_gdscript	28
 game/client/hungry_rider.gd::built_slots::hot_gdscript	1
 game/client/hungry_rider.gd::drawn_slots::hot_gdscript	5
 game/client/hungry_rider.gd::make::hot_gdscript	5
@@ -252,7 +232,6 @@ game/hungry_field.gd::planted_rows::hot_gdscript	9
 game/hungry_field.gd::populate::hot_gdscript	2
 game/hungry_field.gd::position_of::hot_gdscript	13
 game/hungry_field.gd::radius_of::hot_gdscript	11
-game/hungry_field.gd::refill::hot_gdscript	10
 game/hungry_field.gd::reseed::hot_gdscript	7
 game/hungry_field.gd::seed_value::hot_gdscript	1
 game/hungry_field.gd::set_bounds::hot_gdscript	4
@@ -266,7 +245,6 @@ game/hungry_grid.gd::drop_native::hot_gdscript	3
 game/hungry_grid.gd::native::hot_gdscript	6
 game/hungry_grid.gd::place::hot_gdscript	7
 game/hungry_grid.gd::remove::hot_gdscript	3
-game/hungry_hazards.gd::_physics_process::hot_gdscript	2
 game/hungry_hazards.gd::_rebuild_obstacles::hot_gdscript	9
 game/hungry_hazards.gd::_resolve_piece::hot_gdscript	22
 game/hungry_hazards.gd::_touched::hot_gdscript	9

@@ -661,6 +661,7 @@ func _start_offline() -> void:
 		taken.append(bot_name)
 		world.add_player(id, bot_name)
 		_bots.append(id)
+		_bot_commands[id] = GS2DCommand.new()
 
 	# How well they play: `bot_difficulty` (and every `bot_*`) at the console, or
 	# `-- --bot_difficulty <preset>` at launch. The same settings a server binds as cvars.
@@ -704,7 +705,8 @@ func _tick_offline(_delta: float) -> void:
 
 	var commands: Dictionary = {1: _sample()}
 
-	commands.merge(HungryBot.commands_by_id(world, PackedInt64Array(_bots), _tick), true)
+	HungryBot.drive(world, _bot_commands, _tick)
+	commands.merge(_bot_commands, true)
 
 	world.tick(commands)
 

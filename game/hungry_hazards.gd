@@ -30,6 +30,8 @@ const CHANNEL := "hungry.hazards"
 
 const HungryWorldNative := preload("hungry_world_native.gd")
 const RESOLVE_HOOKS: PackedStringArray = ["_resolve_piece"]
+## The effects gs-sim acts on, by the number it knows them by.
+const EFFECTS: Array[StringName] = [&"block", &"burst"]
 
 var _native := HungryWorldNative.new()
 
@@ -183,6 +185,7 @@ func setup(p_authoritative: bool, p_world: HungryWorld) -> GSResult:
 	spawner.catalogue = shared_catalogue()
 	spawner.limits = limits
 	spawner.authoritative = true
+	spawner.clock_from_physics = true
 	# `world_ref` unset, so the bodies are parented here. They outlive a `changegame` the
 	# same way the netcode manager does, and asking a scene for its path before it is in a
 	# tree is a failure only a screenshot found.
@@ -214,13 +217,6 @@ func setup(p_authoritative: bool, p_world: HungryWorld) -> GSResult:
 	)
 
 	return GSResult.success(null)
-
-
-func _physics_process(delta: float) -> void:
-	# Simulated seconds the host advances, never a wall clock: a wall clock lets a player
-	# who lags the server place faster than one who does not.
-	if authoritative and spawner != null:
-		spawner.advance(delta)
 
 
 # --- The authority --------------------------------------------------------
@@ -327,64 +323,33 @@ func resolve() -> void:
 	if not authoritative or world == null or _placements.is_empty():
 		return
 
-	for monster in _touched():
-		if not monster.alive:
-			continue
-
-		for piece in monster.pieces:
-			_resolve_piece(monster, piece)
-
-
-## The monsters a hazard overlaps; everybody when a script decides for itself what a hazard reaches.
-func _touched() -> Array[HungryMonster]:
 	var monsters := world.monsters()
 	if GSNativeHooks.overridden(self, HungryHazards, RESOLVE_HOOKS, CHANNEL):
-		return monsters
-	var places := PackedVector2Array()
-	var radii := PackedFloat64Array()
+		for monster in monsters:
+			if monster.alive:
+				for piece in monster.pieces:
+					_resolve_piece(monster, piece)
+		return
+
+	var places := PackedVector3Array()
+	var effects := PackedInt64Array()
 	for placement: Dictionary in _placements.values():
-		places.push_back(placement["at"])
-		radii.push_back(radius_of(placement["def"]))
-	return _native.touching(world, monsters, places, radii)
-
-
-func _resolve_piece(monster: HungryMonster, piece: HungryPiece) -> void:
-	for entry in _placements.values():
-		var placement: Dictionary = entry
-		var def: GSPropDef = placement["def"]
 		var at: Vector2 = placement["at"]
-		var radius := radius_of(def)
-		var clearance := radius + piece.radius()
-		var away := piece.position() - at
-		var distance := away.length()
+		places.push_back(Vector3(at.x, at.y, radius_of(placement["def"])))
+		# A lure does nothing to a player: what it does to the hunters is theirs.
+		effects.push_back(EFFECTS.find(effect_of(placement["def"])))
+	var burst := _native.hazards(monsters, places, effects)
+	for i in range(0, burst.size(), 2):
+		var id := monsters[burst[i]].id
+		# A player still behind their loading cover is not burst.
+		if world.can_be_harmed(id):
+			struck.emit(id, burst[i + 1], &"burst")
 
-		if distance >= clearance:
-			continue
 
-		match effect_of(def):
-			&"block":
-				# Pushed out, and the velocity going in removed. Without the second half a
-				# player holding a direction into a rock is pushed out by the resolve and
-				# accelerated straight back in by the motor sixty times a second — the
-				# position ends up correct and the movement reads as lag, which is the
-				# worst way for a level to be wrong because it sends the next person to
-				# the netcode.
-				var normal := away / distance if distance > 0.001 else Vector2.RIGHT
-				piece.state.position = at + normal * clearance
-
-				var into := piece.state.velocity.dot(normal)
-
-				if into < 0.0:
-					piece.state.velocity -= normal * into
-			&"burst":
-				# A player still behind their loading cover is not burst.
-				if not world.can_be_harmed(monster.id):
-					continue
-				struck.emit(monster.id, piece.id, &"burst")
-			&"lure":
-				# Nothing to the player. A lure is for the hunters, and what it does to
-				# them is [HungryHunters]' — this only says it is there.
-				pass
+## An override hook, empty here: a script with this method decides for every living piece what the hazards do to it,
+## and gs-sim's pass is not run.
+func _resolve_piece(_monster: HungryMonster, _piece: HungryPiece) -> void:
+	pass
 
 
 # --- A client's mirror -----------------------------------------------------
