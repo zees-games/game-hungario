@@ -173,7 +173,6 @@ game/hungry_field.gd::position_of::untyped_array	1
 game/hungry_field.gd::refill::alloc	1
 game/hungry_grid.gd::_worth::dynamic_call	1
 game/hungry_hazards.gd::<members>::untyped_array	3
-game/hungry_hazards.gd::_rebuild_obstacles::untyped_array	1
 game/hungry_hazards.gd::_resolve_piece::emit_in_loop	1
 game/hungry_hazards.gd::_resolve_piece::untyped_array	1
 game/hungry_hazards.gd::adopt::alloc	2

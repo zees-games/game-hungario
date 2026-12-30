@@ -54,7 +54,6 @@ game/client/hungry_content_source.gd::is_mounted::hot_gdscript	1
 game/client/hungry_content_source.gd::resolve_part::hot_gdscript	7
 game/client/hungry_emotes.gd::figure::hot_gdscript	7
 game/client/hungry_fall.gd::_release_rider::hot_gdscript	9
-game/client/hungry_fall.gd::advance::hot_gdscript	3
 game/client/hungry_fall.gd::expire::hot_gdscript	5
 game/client/hungry_fall.gd::start::hot_gdscript	32
 game/client/hungry_falls.gd::_reap::hot_gdscript	5
@@ -228,7 +227,6 @@ game/hungry_grid.gd::_worth::hot_gdscript	3
 game/hungry_grid.gd::drop_native::hot_gdscript	2
 game/hungry_grid.gd::native::hot_gdscript	6
 game/hungry_grid.gd::place::hot_gdscript	3
-game/hungry_hazards.gd::_rebuild_obstacles::hot_gdscript	9
 game/hungry_hazards.gd::_resolve_piece::hot_gdscript	1
 game/hungry_hazards.gd::adopt::hot_gdscript	9
 game/hungry_hazards.gd::catalogue::hot_gdscript	5
@@ -245,7 +243,6 @@ game/hungry_hazards.gd::obstacles::hot_gdscript	1
 game/hungry_hazards.gd::place::hot_gdscript	24
 game/hungry_hazards.gd::placements::hot_gdscript	1
 game/hungry_hazards.gd::radius_of::hot_gdscript	1
-game/hungry_hazards.gd::resolve::hot_gdscript	7
 game/hungry_hazards.gd::scatter::hot_gdscript	9
 game/hungry_hazards.gd::shared_catalogue::hot_gdscript	3
 game/hungry_hazards.gd::wire_ids::hot_gdscript	5
@@ -369,8 +366,6 @@ game/hungry_layout.gd::variant_of::hot_gdscript	3
 game/hungry_layout.gd::widest_way_past::hot_gdscript	10
 game/hungry_layout.gd::with_variant::hot_gdscript	3
 game/hungry_layout_native.gd::fill_nav::hot_gdscript	9
-game/hungry_layout_native.gd::level::hot_gdscript	7
-game/hungry_layout_native.gd::main_region::hot_gdscript	8
 game/hungry_layout_native.gd::nearest_clear::hot_gdscript	2
 game/hungry_layout_native.gd::ready::hot_gdscript	1
 game/hungry_map_edit.gd::apply_live::hot_gdscript	4
@@ -603,9 +598,7 @@ game/hungry_world.gd::_mass_that_fits::hot_gdscript	1
 game/hungry_world.gd::_refill_field::hot_gdscript	5
 game/hungry_world.gd::_resolve_field::hot_gdscript	22
 game/hungry_world.gd::_resolve_merges::hot_gdscript	24
-game/hungry_world.gd::_resolve_pieces::hot_gdscript	26
 game/hungry_world.gd::_resolve_projectiles::hot_gdscript	10
-game/hungry_world.gd::_roam::hot_gdscript	1
 game/hungry_world.gd::_safe_spawn::hot_gdscript	20
 game/hungry_world.gd::_shed_outgrown::hot_gdscript	16
 game/hungry_world.gd::_simulate_monsters::hot_gdscript	21
@@ -650,15 +643,7 @@ game/hungry_world_adopt.gd::adopt_predicted::hot_gdscript	5
 game/hungry_world_adopt.gd::adopt_projectile::hot_gdscript	4
 game/hungry_world_adopt.gd::drop_projectile::hot_gdscript	1
 game/hungry_world_adopt.gd::projectiles::hot_gdscript	6
-game/hungry_world_native.gd::_named::hot_gdscript	5
 game/hungry_world_native.gd::_world_script::hot_gdscript	4
-game/hungry_world_native.gd::begin::hot_gdscript	23
-game/hungry_world_native.gd::blocked::hot_gdscript	11
-game/hungry_world_native.gd::leaders::hot_gdscript	3
-game/hungry_world_native.gd::mass_that_fits::hot_gdscript	5
-game/hungry_world_native.gd::merging::hot_gdscript	3
-game/hungry_world_native.gd::sweep::hot_gdscript	3
-game/hungry_world_native.gd::wedged::hot_gdscript	6
 game/modes/hungry_mode.gd::_seed_from_clock::hot_gdscript	1
 game/net/hungry_event.gd::_read::hot_gdscript	2
 game/net/hungry_event.gd::_type_name::hot_gdscript	1
