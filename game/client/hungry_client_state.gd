@@ -115,7 +115,6 @@ const ASKED_WINDOW_MSEC := 750
 
 ## Who ate us, so a dead player has somebody to watch. See [method _watched].
 var _watching: int = 0
-var _bots: Array[int] = []
 ## id -> the command each bot is driven through, rewritten in place every tick.
 var _bot_commands: Dictionary[int, GS2DCommand] = {}
 
@@ -126,4 +125,6 @@ var platform: GSGameClient = null
 
 ## The offline bots, marked on the workbench's Players page.
 func bot_ids() -> Array[int]:
-	return _bots
+	var ids: Array[int] = []
+	ids.assign(_bot_commands.keys())
+	return ids

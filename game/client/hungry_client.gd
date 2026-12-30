@@ -660,7 +660,7 @@ func _start_offline() -> void:
 		var bot_name := roster.next_name(taken)
 		taken.append(bot_name)
 		world.add_player(id, bot_name)
-		_bots[id] = GS2DCommand.new()
+		_bot_commands[id] = GS2DCommand.new()
 
 	# How well they play: `bot_difficulty` (and every `bot_*`) at the console, or
 	# `-- --bot_difficulty <preset>` at launch. The same settings a server binds as cvars.
@@ -672,7 +672,7 @@ func _start_offline() -> void:
 	if presentation != null and presentation.local_console != null:
 		var _bound := skill.bind_console(presentation.local_console)
 
-	GSLog.info(CHANNEL, "playing offline", {"bots": _bots.size()})
+	GSLog.info(CHANNEL, "playing offline", {"bots": _bot_commands.size()})
 
 
 ## The sampler's command, remembering which of the two mass actions it asked for.
@@ -704,8 +704,8 @@ func _tick_offline(_delta: float) -> void:
 
 	var commands: Dictionary = {1: _sample()}
 
-	HungryBot.drive(world, _bots, _tick)
-	commands.merge(_bots, true)
+	HungryBot.drive(world, _bot_commands, _tick)
+	commands.merge(_bot_commands, true)
 	world.tick(commands)
 
 
