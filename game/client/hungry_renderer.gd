@@ -134,6 +134,7 @@ var planted_colour := Color(0.68, 0.36, 1.0)
 
 var _font: Font = null
 
+var _canvas: Object = HungryFallNative.canvas
 # The palettes gs-sim's canvas reads, in its order.
 var _ground_colours := PackedColorArray([void_colour, background, grid_line, wall])
 var _ring_colours := PackedColorArray([prey_colour, threat_colour])
@@ -249,21 +250,18 @@ func _visible() -> Rect2:
 
 
 func _draw() -> void:
-	if world == null or world.arena == null:
-		return
-	var native := HungryFallNative.canvas
-	if native == null:
+	if world == null or world.arena == null or _canvas == null:
 		return
 	var view := _view()
 	_alpha = HungryPiece.frame_alpha(render_clock)
-	_draw_ground(native, view)
-	_draw_layout(native, view)
-	_draw_field(native, view)
-	_draw_hazards(native, view)
-	_draw_hunters(native, view)
-	_draw_projectiles(native)
-	_draw_monsters(native, view)
-	_draw_beacons(native, view)
+	_draw_ground(_canvas, view)
+	_draw_layout(_canvas, view)
+	_draw_field(_canvas, view)
+	_draw_hazards(_canvas, view)
+	_draw_hunters(_canvas, view)
+	_draw_projectiles(_canvas)
+	_draw_monsters(_canvas, view)
+	_draw_beacons(_canvas, view)
 
 
 ## The level. Read from the same [HungryLayout] the client predicts itself against, which
