@@ -116,6 +116,8 @@ const ASKED_WINDOW_MSEC := 750
 ## Who ate us, so a dead player has somebody to watch. See [method _watched].
 var _watching: int = 0
 var _bots: Array[int] = []
+## id -> the command each bot is driven through, rewritten in place every tick.
+var _bot_commands: Dictionary[int, GS2DCommand] = {}
 
 ## The platform layer ([GSGameClient]): loading cover, settings, Escape menu, console, Tab and M,
 ## pointer rules and the browser filesystem flush. See [method _ready].

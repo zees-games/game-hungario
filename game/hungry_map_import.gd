@@ -52,7 +52,7 @@ static func _take(dropped: HungryDropped, doc: Variant, text: String, name: Stri
 static func say(line: String, client: Node) -> void:
 	var hud: Object = client.get("hud")
 	if hud != null:
-		hud.call(&"say", line)
+		hud.say(line)
 	else:
 		GSLog.info("hungry.map_import", line)
 
