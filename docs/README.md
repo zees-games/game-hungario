@@ -1,6 +1,8 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # game-hungario docs
 
-The detail behind [CLAUDE.md](../CLAUDE.md). One subject per file; open the one you are about to touch. Family-wide rules are in the family's [CLAUDE.md](../../../CLAUDE.md) and [docs/](../../../docs/README.md).
+The detail behind [CLAUDE.md](../CLAUDE.md). One subject per file; open the one you are about to touch. Family-wide rules are in the family's [CLAUDE.md](../../../../../CLAUDE.md) and [docs/](../../../docs/README.md).
 
 | File | Read it before |
 | --- | --- |

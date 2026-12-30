@@ -18,18 +18,26 @@ const MOVE_HOOKS: PackedStringArray = ["_roam"]
 const SYSTEM := "hungry_world tick"
 const PLACE_SIZE := 15
 
-var _native: Object = null
-var _asked := false
+const NOBODY: Array[HungryMonster] = []
+const NOTHING: Array[int] = []
+
+var _native: Object = GSNativeHooks.make(&"GSSimHunger", "nobody moves")
 var _place := PackedFloat64Array()
 ## Each trait's share of the top speed, by id; the empty name's is the one an unknown trait gets.
-var _speeds: Dictionary[Variant, Variant] = {}
-var _hook_asked := false
-var _hooked := false
+var _speeds: Dictionary[Variant, Variant] = _make_speeds()
+## The radii of a fruit, an item drop and each crumb tier, as [code]slots_blocked[/code] reads them, and the tiers' cuts.
+var _sizes := PackedFloat64Array([HungryContent.FRUIT_RADIUS, HungryContent.ITEM_RADIUS]) + PackedFloat64Array(HungryContent.FOOD_TIER_RADIUS)
+var _cutoffs := PackedFloat64Array(HungryContent.FOOD_TIER_CUTOFF)
+## Whether a mode's own [code]_roam[/code] moves the monsters.
+var roams_itself := false
+## [method hunted]'s answer without the library.
+var _nobody_seen: Array[Variant] = [PackedInt64Array(), PackedVector3Array(), PackedFloat64Array(), PackedFloat64Array()]
 
 
 ## Hands this tick's rules and rocks over. Before every other call that moves anything.
+# native-twin: GSSimHunger.set_place
 func begin(world: WorldShape, motor: GS2DMotor, delta: float) -> bool:
-	if _sim() == null:
+	if _native == null:
 		return false
 	var by := world.tunables
 	var body := motor.body as GS2DBodyFlat
@@ -51,74 +59,80 @@ func begin(world: WorldShape, motor: GS2DMotor, delta: float) -> bool:
 	_place[13] = by.face_min_speed
 	_place[14] = HungryNetCommand.MAX_REACH
 	var rocks := world.layout.blocks if world.layout != null else PackedVector3Array()
-	return _native.set_place(_place, world.arena.bounds, body.bounds if body != null else Rect2(), body != null, rocks, delta)  # perf-lint: allow dynamic_call one call a tick
+	return _native.set_place(_place, world.arena.bounds, body.bounds if body != null else Rect2(), body != null, rocks, delta)
 
 
-## Whether a mode's own [code]_roam[/code] moves the monsters. Asked once a world.
-func roams_itself(world: WorldShape) -> bool:
-	if not _hook_asked:
-		_hook_asked = true
-		_hooked = GSNativeHooks.overridden(world, _world_script(world), MOVE_HOOKS, SYSTEM)
-	return _hooked
+## Asks once, before a world's first tick, whether its mode replaces the move.
+func setup(world: WorldShape) -> void:
+	roams_itself = GSNativeHooks.overridden(world, _world_script(world), MOVE_HOOKS, SYSTEM)
 
 
 ## Forgets the effects that have run out.
+# native-twin: GSSimHunger.expire
 func expire(monsters: Array[HungryMonster], tick: int) -> void:
-	if _sim() != null:
-		_native.expire(monsters, tick)  # perf-lint: allow dynamic_call one call a tick
+	if _native != null:
+		_native.expire(monsters, tick)
 
 
 ## Takes everybody's command and answers the buttons with a rule of their own, in pairs: whose (a place in
 ## [param monsters]) and which.
+# native-twin: GSSimHunger.orders
 func orders(monsters: Array[HungryMonster], commands: Dictionary[Variant, Variant], authority: bool) -> PackedInt64Array:
-	if _sim() == null:
+	if _native == null:
 		return PackedInt64Array()
-	return _native.orders(monsters, commands, HungryNetCommand.MAX_REACH, authority)  # perf-lint: allow dynamic_call one call a tick
+	return _native.orders(monsters, commands, HungryNetCommand.MAX_REACH, authority)
 
 
 ## Moves the living among [param monsters] by their last command and pushes their own pieces apart.
+# native-twin: GSSimHunger.roam_all
 func roam_all(world: WorldShape, monsters: Array[HungryMonster], tick: int, authority: bool) -> void:
-	if _sim() != null:
-		_native.roam_all(monsters, _speeds, world.tunables.max_speed, tick, authority)  # perf-lint: allow dynamic_call one call a tick
+	if _native != null:
+		_native.roam_all(monsters, _speeds, world.tunables.max_speed, tick, authority)
 
 
 ## One predicted piece's tick. [param monster] and [param command] may be null.
+# native-twin: GSSimHunger.roam_piece
 func roam_piece(world: WorldShape, piece: HungryPiece, monster: HungryMonster, command: GS2DCommand, tick: int) -> void:
-	if _sim() != null:
+	if _native != null:
 		_native.roam_piece(piece, monster, command, _speeds, world.tunables.max_speed, tick)
 
 
 ## Pushes one monster's own pieces apart.
+# native-twin: GSSimHunger.separate
 func separate(monster: HungryMonster, tick: int) -> void:
-	if _sim() != null:
+	if _native != null:
 		_native.separate(monster.pieces, tick)
 
 
 ## What each piece has under it to eat: pairs of piece id and grid id, in the order the world eats.
+# native-twin: GSSimHunger.meals
 func meals(world: WorldShape, monsters: Array[HungryMonster]) -> PackedInt64Array:
-	if _sim() == null:
+	if _native == null:
 		return PackedInt64Array()
 	return _native.meals((world.arena.grid as HungryGrid).native(), monsters, world.tunables.mass_rules.eat_overlap, HungryField.PIECE_ID_LIMIT)
 
 
 ## Pairs of eater piece and another monster's piece in its reach, from the first piece that can eat one on.
+# native-twin: GSSimHunger.prey_pairs
 func prey_pairs(world: WorldShape, monsters: Array[HungryMonster], tick: int) -> PackedInt64Array:
-	if _sim() == null:
+	if _native == null:
 		return PackedInt64Array()
 	var rules := world.tunables.mass_rules
 	return _native.prey_pairs((world.arena.grid as HungryGrid).native(), monsters, tick, rules.eat_overlap, rules.eat_ratio, HungryContent.MAW_RATIO_MULTIPLIER, HungryField.PIECE_ID_LIMIT)
 
 
 ## The monsters with two pieces ready to merge.
+# native-twin: GSSimHunger.merging
 func merging(monsters: Array[HungryMonster], tick: int) -> Array[HungryMonster]:
-	if _sim() == null:
-		return []
-	return _named(monsters, _native.mergers(monsters, tick))  # perf-lint: allow dynamic_call one call a tick
+	if _native == null:
+		return NOBODY
+	return _native.merging(monsters, tick)
 
 
 ## The thrown things that land this tick: its place in [param shots], 1 if on somebody, and whom.
+# native-twin: GSSimHunger.landings
 func landings(world: WorldShape, shots: Array[Variant], monsters: Array[HungryMonster], tick: int) -> PackedInt64Array:
-	if _sim() == null:
+	if _native == null:
 		return PackedInt64Array()
 	return _native.landings(
 		(world.arena.grid as HungryGrid).native(), shots, monsters, world.arena.bounds, Vector2i(tick, world.tick_rate),
@@ -127,45 +141,48 @@ func landings(world: WorldShape, shots: Array[Variant], monsters: Array[HungryMo
 
 
 ## Pushes everybody out of the solid hazards of [param places]; the bursts come back as a monster's place and a piece.
+# native-twin: GSSimHunger.hazards
 func hazards(monsters: Array[HungryMonster], places: PackedVector3Array, effects: PackedInt64Array) -> PackedInt64Array:
-	if _sim() == null:
+	if _native == null:
 		return PackedInt64Array()
-	return _native.hazards(monsters, places, effects)  # perf-lint: allow dynamic_call one call a tick
+	return _native.hazards(monsters, places, effects)
 
 
 ## Everybody a hunter may notice: ids, places on the plane, loudness, and the health the director reads.
+# native-twin: GSSimHunger.hunted
 func hunted(monsters: Array[HungryMonster], hunters: Dictionary[Variant, Variant], masses: Dictionary[Variant, Variant], ratio: float, reach: float) -> Array[Variant]:
-	if _sim() == null:
-		return [PackedInt64Array(), PackedVector3Array(), PackedFloat64Array(), PackedFloat64Array()]
-	return _native.hunted(monsters, hunters, masses, ratio, reach)  # perf-lint: allow dynamic_call one call a tick
+	if _native == null:
+		return _nobody_seen
+	return _native.hunted(monsters, hunters, masses, ratio, reach)
 
 
 ## Who meets whom, four numbers a meeting: hunter, place in [param monsters], piece, and 1 where the piece eats the hunter.
+# native-twin: GSSimHunger.bites
 func bites(monsters: Array[HungryMonster], hunters: Dictionary, masses: Dictionary, ratio: float) -> PackedInt64Array:  # perf-lint: allow untyped_array a hunter's fields differ in type
-	if _sim() == null:
+	if _native == null:
 		return PackedInt64Array()
-	return _native.bites(monsters, hunters, masses, ratio)  # perf-lint: allow dynamic_call one call a tick
+	return _native.bites(monsters, hunters, masses, ratio)
 
 
 ## The [param pieces] the rocks hold too tight.
+# native-twin: GSSimHunger.stuck
 func wedged(world: WorldShape, pieces: Array) -> Array:  # perf-lint: allow untyped_array a dictionary's values
-	if _sim() == null:
-		return []
-	var out: Array[Variant] = []
-	for i: int in _native.wedged(pieces, world.arena.bounds, world.layout.blocks):  # perf-lint: allow dynamic_call one call a tick
-		out.append(pieces[i])
-	return out
+	if _native == null:
+		return NOTHING
+	return _native.stuck(pieces, world.arena.bounds, world.layout.blocks)
 
 
 ## How deep a circle of [param radius] at [param at] stays in the rocks once pushed out of what it can be.
+# native-twin: GSSimHungerLevel.wedged_depth
 func depth_at(world: WorldShape, at: Vector2, radius: float) -> float:
-	var level := LayoutNative.level()
+	var level := LayoutNative.level
 	return 0.0 if level == null else level.wedged_depth(at, radius, world.arena.bounds, world.layout.blocks)
 
 
 ## The most of [param wanted] mass [param piece] can have where it is.
+# native-twin: GSSimHungerLevel.mass_that_fits
 func mass_that_fits(world: WorldShape, piece: HungryPiece, wanted: float) -> float:
-	var level := LayoutNative.level()
+	var level := LayoutNative.level
 	if level == null or world.layout == null or world.layout.is_empty():
 		return wanted
 	var rules := world.tunables.mass_rules
@@ -173,67 +190,48 @@ func mass_that_fits(world: WorldShape, piece: HungryPiece, wanted: float) -> flo
 
 
 ## 1 for each of the field's [param ids] that stands in a rock.
+# native-twin: GSSimHungerLevel.slots_blocked
 func blocked(world: WorldShape, ids: Array[int]) -> PackedByteArray:
-	var level := LayoutNative.level()
-	if level == null:
-		var none := PackedByteArray()
-		none.resize(ids.size())
-		return none
-	var at := PackedVector2Array()
-	var radii := PackedFloat64Array()
-	for id in ids:
-		at.push_back(world.field.position_of(id))
-		radii.push_back(world.field.radius_of(id))
-	return level.blocked_many(at, radii, world.layout.blocks)
+	return LayoutNative.level.slots_blocked(world.field, ids, _sizes, _cutoffs, world.layout.blocks)
 
 
 ## Writes the flags of [param monsters] and their pieces; answers each one's mass.
+# native-twin: GSSimHunger.sweep
 func sweep(monsters: Array[HungryMonster], tick: int) -> PackedFloat64Array:
-	if _sim() == null:
+	if _native == null:
 		return PackedFloat64Array()
-	return _native.sweep(monsters, tick)  # perf-lint: allow dynamic_call one call a tick
+	return _native.sweep(monsters, tick)
 
 
 ## Writes the masses [method sweep] gave into [param records], the scoreboard's by key.
+# native-twin: GSSimHunger.scores
 func scores(monsters: Array[HungryMonster], masses: PackedFloat64Array, records: Dictionary[Variant, Variant]) -> void:
-	if _sim() != null:
-		_native.scores(monsters, masses, records)  # perf-lint: allow dynamic_call one call a tick
+	if _native != null:
+		_native.scores(monsters, masses, records)
 
 
 ## The grid ids a player is sent, its surroundings' pieces before the food.
+# native-twin: GSSimHunger.interest_ids
 func interest(world: WorldShape, monster: HungryMonster, usual: float, limit: int) -> Array[int]:
-	var out: Array[int] = []
-	if _sim() != null:
-		out.assign(_native.interest((world.arena.grid as HungryGrid).native(), monster, world.arena.interest_extent, usual, HungryField.PIECE_ID_LIMIT, limit))
-	return out
+	if _native == null:
+		return NOTHING
+	return _native.interest_ids((world.arena.grid as HungryGrid).native(), monster, world.arena.interest_extent, usual, HungryField.PIECE_ID_LIMIT, limit)
 
 
 ## The [param count] heaviest of [param ranked], the heaviest first.
+# native-twin: GSSimHunger.heaviest
 func leaders(ranked: Array[HungryMonster], count: int) -> Array[HungryMonster]:
-	if _sim() == null:
-		return []
-	return _named(ranked, _native.leaders(ranked, count))
+	if _native == null:
+		return NOBODY
+	return _native.heaviest(ranked, count)
 
 
-func _sim() -> Object:
-	if not _asked:
-		_asked = true
-		if GSSim.has(&"hunger"):
-			_native = ClassDB.instantiate(&"GSSimHunger")
-		if _native == null:
-			push_error("hungry_world: gs-sim is not installed, so nobody moves")
-		for id: StringName in HungryContent.TRAIT_IDS:
-			_speeds[id] = HungryContent.trait_speed(id)
-		_speeds[&""] = HungryContent.trait_speed(&"")
-	return _native
-
-
-func _named(monsters: Array[HungryMonster], places: PackedInt64Array) -> Array[HungryMonster]:
-	var out: Array[HungryMonster] = []  # perf-lint: allow alloc one a stage and tick, of the few with work
-	for i in places:
-		if i >= 0:
-			out.append(monsters[i])
-	return out
+static func _make_speeds() -> Dictionary[Variant, Variant]:
+	var speeds: Dictionary[Variant, Variant] = {}
+	for id: StringName in HungryContent.TRAIT_IDS:
+		speeds[id] = HungryContent.trait_speed(id)
+	speeds[&""] = HungryContent.trait_speed(&"")
+	return speeds
 
 
 static func _world_script(world: WorldShape) -> Script:

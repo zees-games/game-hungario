@@ -138,11 +138,17 @@ func expire(seconds: float) -> void:
 	_fade_sec = maxf(seconds, 0.05)
 
 
+static var _alone: Array[Variant] = [null]
+
+
 ## One step of this fall alone, for a suite to drive without frames. [HungryFalls] steps every fall in one call a frame.
+# native-twin: GSSimHungerCanvas.falls_advance
 func advance(delta: float) -> void:
-	var canvas := HungryFallNative.canvas()
+	var canvas := HungryFallNative.canvas
 	if canvas != null:
-		canvas.falls_advance([self], world, delta)
+		_alone[0] = self
+		canvas.falls_advance(_alone, world, delta)
+		_alone[0] = null
 
 
 ## Gives the rider back: hidden while the player is still dead, untouched once they are back.

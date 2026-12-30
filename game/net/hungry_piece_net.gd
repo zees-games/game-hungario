@@ -43,38 +43,35 @@ var net_beacon: bool = false
 var last_state_tick: int = -1
 
 
-static var _shared_work: RefCounted = null
-static var _shared_seat: RefCounted = null
+## What copies a piece to and from the wire, one for every behaviour, or null without the library.
+static var _seat: RefCounted = _make_seat()
+static var _shared_work: RefCounted = _make_player_work()
 
 ## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
 ## methods below are for a script that calls or extends them.
-var _work: RefCounted = _player_work()
+var _work: RefCounted = _shared_work
 
 
-## One object for every behaviour, or null without the library.
-static func _player_work() -> RefCounted:
-	if _shared_work == null:
-		var native := GSNativeHooks.make(&"GSSimHungryPieceWork", "players do not tick")
-		var work := GSNativeHooks.make(&"GSSimNetPlayerWork", "players take no input and do not tick")
+static func _make_player_work() -> RefCounted:
+	var native := GSNativeHooks.make(&"GSSimHungryPieceWork", "players do not tick")
+	var work := GSNativeHooks.make(&"GSSimNetPlayerWork", "players take no input and do not tick")
 
-		if native != null and work != null and _seat() != null:
-			native.seats(_seat())
-			work.input_by(native, &"apply_input", false)
-			work.step_by(native, &"simulate", GS2DNetSync)
-			_shared_work = work
+	if native == null or work == null or _seat == null:
+		return null
 
-	return _shared_work
+	native.seats(_seat)
+	work.input_by(native, &"apply_input", false)
+	work.step_by(native, &"simulate", GS2DNetSync)
+	return work
 
 
-## What copies a piece to and from the wire, one for every behaviour, or null without the library.
-static func _seat() -> RefCounted:
-	if _shared_seat == null:
-		_shared_seat = GSNativeHooks.make(&"GSSimHungryPieceSeat", "pieces do not reach the wire")
+static func _make_seat() -> RefCounted:
+	var seat := GSNativeHooks.make(&"GSSimHungryPieceSeat", "pieces do not reach the wire")
 
-		if _shared_seat != null:
-			_shared_seat.setup(HungryContent.EFFECT_MASK)
+	if seat != null:
+		seat.setup(HungryContent.EFFECT_MASK)
 
-	return _shared_seat
+	return seat
 
 
 func _register_net_vars() -> void:
@@ -184,10 +181,8 @@ func _net_simulate(tick: int, delta: float) -> void:
 ## would receive neither the flag nor the position to draw it at. On the authority only:
 ## relevance is the server's decision, and a client's copy of the flag decides nothing.
 func pull() -> void:
-	var seat := _seat()
-
-	if seat != null:
-		seat.pull(self, null)
+	if _seat != null:
+		_seat.pull(self, null)
 
 
 ## Copies received state back into the simulation. Receiving side.
@@ -212,10 +207,8 @@ func pull() -> void:
 ## motion, 2.0 units) as a correction, 0.968 of snapshots. The replay's own `pull` puts it
 ## where the reconciled piece is.
 func _net_state_applied(tick: int) -> void:
-	var seat := _seat()
-
-	if seat != null:
-		seat.applied(self, tick)
+	if _seat != null:
+		_seat.applied(self, tick)
 
 
 ## Copies the interpolated position into the simulation, every frame, on a remote piece.
@@ -232,10 +225,8 @@ func _net_state_applied(tick: int) -> void:
 ## would rewind a prediction to a tick the server never sent. gs-net does not call this
 ## on a predicted entity for the same reason.
 func _net_interpolated(_tick: int) -> void:
-	var seat := _seat()
-
-	if seat != null:
-		seat.interpolated(self)
+	if _seat != null:
+		_seat.interpolated(self)
 
 
 func describe() -> Dictionary:

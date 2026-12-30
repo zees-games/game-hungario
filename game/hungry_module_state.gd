@@ -526,12 +526,23 @@ func _drive_bots() -> void:
 	var _kept := _roster.keep(wanted, _bots.keys(), _add_bot, _remove_bot, taken)
 
 	HungryBot.drive(world, _bot_commands, tick)
-	hbridge.note_commands(_bot_commands)
+	hbridge._commands.merge(_bot_commands, true)
 
 func _remove_bot(doomed: Variant) -> void:
 	world.remove_player(int(doomed))
-	var _gone := _bots.erase(doomed)
-	var _unmanned := _bot_commands.erase(int(doomed))
+	_on_bot_removed(int(doomed))
+
+func _on_bot_added(bot_id: int, display_name: String) -> void:
+	_bots[bot_id] = display_name
+	_bot_commands[bot_id] = GS2DCommand.new()
+
+func _on_bot_removed(bot_id: int) -> void:
+	var _gone := _bots.erase(bot_id)
+	var _unmanned := _bot_commands.erase(bot_id)
+
+func clear_bots() -> void:
+	_bots.clear()
+	_bot_commands.clear()
 
 ## Adds one bot called [param display_name]; its id, or 0 when the bridge refused.
 func _add_bot(display_name: String) -> int:
@@ -569,8 +580,7 @@ func _add_bot(display_name: String) -> int:
 	else:
 		log_warn("a bot loadout was not legal", {"error": str(legal.error)})
 
-	_bots[bot_id] = display_name
-	_bot_commands[bot_id] = GS2DCommand.new()
+	_on_bot_added(bot_id, display_name)
 	return bot_id
 
 func bot_count() -> int:

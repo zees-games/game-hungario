@@ -10,8 +10,9 @@ var _radii := PackedFloat64Array(HungryContent.FOOD_TIER_RADIUS)
 
 
 ## Draws every food slot of [param ids] on [param canvas], a tier in its [param colours].
+# native-twin: GSSimHungerLevel.draw_scatter
 func draw(canvas: CanvasItem, field: HungryField, ids: Array[int], colours: Array[Color]) -> void:
-	var native := LayoutNative.level()
+	var native := LayoutNative.level
 	if native == null:
 		return
 	var food := field.food

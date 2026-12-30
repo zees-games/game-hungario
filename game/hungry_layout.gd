@@ -1378,7 +1378,7 @@ func reach(bounds: Rect2, from: Vector2, radius: float, cell: float = 24.0) -> D
 ## The biggest stretch of floor a disc of [param radius] can move about in, as a Dictionary of the grid, the reached cells and counts.
 ## Used so a spawn never lands in a pocket the thing cannot leave; every free cell is flooded once.
 func main_region(bounds: Rect2, radius: float, cell: float = 24.0) -> Dictionary:
-	return LayoutNative.main_region(blocks, bounds, radius, cell)
+	return LayoutNative.build_main_region(blocks, bounds, radius, cell)
 
 
 ## Whether [param at] stands in [param region] ([method main_region]'s answer for the same bounds).

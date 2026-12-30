@@ -444,11 +444,6 @@ func note_command(player_id: int, command: GS2DCommand) -> void:
 		_commands[player_id] = command
 
 
-## [method note_command] for every bot at once, id -> command.
-func note_commands(commands: Dictionary[int, GS2DCommand]) -> void:
-	_commands.merge(commands, true)
-
-
 ## Takes one input packet. Server side.
 ##
 ## The acknowledgement is applied even when the command is refused: they are independent

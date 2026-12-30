@@ -249,6 +249,19 @@ All of these share the same GameSpice addons, so they are the best place to see 
 
 Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
+## Documentation
+
+- [`docs/client.md`](docs/client.md): touching the rider and avatar content, the sound bank, settings, the presentation layer, effects, screens, the chat box, or the renderer.
+- [`docs/comment-notes.md`](docs/comment-notes.md): reading the longer reasoning behind a design decision in game/, cut from the code comments to their summary.
+- [`docs/gameplay.md`](docs/gameplay.md): changing the monster, steering, the field, effects, the loadout, death and spectating, throwables, touch, or the private party.
+- [`docs/history.md`](docs/history.md): debugging something that "cannot be happening"; the bugs this game found, and the shapes they had.
+- [`docs/levels.md`](docs/levels.md): changing a mode, a preset, or any layout geometry; adding a level; changing a food target.
+- [`docs/netcode.md`](docs/netcode.md): touching game/net/, prediction, interest, bots' peers, admin modifiers, the game change, or a message type.
+- [`docs/npc-and-hazards.md`](docs/npc-and-hazards.md): touching hunters, their navigation or spawn points, the director, or hazards.
+- [`docs/services.md`](docs/services.md): touching chat, voice, moderation tools, stats and achievements, the vote and its cues, the browser and query provider, or the backbone report.
+- [`docs/soak.md`](docs/soak.md): running the bot soak (./game.sh soak [mode] [min]) or reading its stuck findings.
+- [`docs/testing.md`](docs/testing.md): adding or changing a check, or believing a green run.
+
 ## Status
 
 - This game is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.

@@ -305,9 +305,10 @@ func reseed(new_seed: int) -> void:
 
 ## Places up to each field's budget. Returns the grid ids placed. gs-sim's [code]GSSimHungerLevel[/code] does the
 ## three scatters in one call.
+# native-twin: GSSimHungerLevel.refill
 func refill() -> Array[int]:
 	var out: Array[int] = []
-	var level := HungryLayoutNative.level()
+	var level := HungryLayoutNative.level
 	if level != null:
 		out.assign(level.refill(self))
 	return out

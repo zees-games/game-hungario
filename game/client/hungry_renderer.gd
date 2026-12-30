@@ -4,6 +4,7 @@ extends Node2D
 const HungryContent := preload("../hungry_content.gd")
 const HungryCrumbs := preload("hungry_crumbs.gd")
 const HungryContentSource := preload("hungry_content_source.gd")
+const HungryFallNative := preload("hungry_fall_native.gd")
 const HungryFalls := preload("hungry_falls.gd")
 const HungryField := preload("../hungry_field.gd")
 const HungryHazards := preload("../hungry_hazards.gd")
@@ -79,11 +80,8 @@ var threat_colour := Color(0.92, 0.20, 0.24, 0.90)
 ## real content and content is a scene.
 var _riders: Dictionary[Variant, Variant] = {}
 
-## Each kind of hunter's mass by its id, filled at the first drawn frame.
+## Each kind of hunter's mass by its id.
 var _hunter_masses: Dictionary[StringName, float] = {}
-
-static var _native_canvas: Object = null
-static var _native_asked := false
 
 ## Where eaten monsters go down ([HungryFalls]): this node's first child, so a fall draws over
 ## the arena and under every rider. Built in [method _ready].
@@ -136,12 +134,19 @@ var planted_colour := Color(0.68, 0.36, 1.0)
 
 var _font: Font = null
 
+# The palettes gs-sim's canvas reads, in its order.
+var _ground_colours := PackedColorArray([void_colour, background, grid_line, wall])
+var _ring_colours := PackedColorArray([prey_colour, threat_colour])
+var _no_rings := PackedColorArray()
+var _item_colours := PackedColorArray([planted_colour]) + PackedColorArray(HungryContent.FRUIT_COLOURS) + PackedColorArray(HungryContent.ITEM_COLOURS)
+
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 
 	_font = ThemeDB.fallback_font
+	_build_tables()
 	z_index = -1
 
 	falls = HungryFalls.new()
@@ -157,6 +162,13 @@ func _ready() -> void:
 	move_child(falls, 0)
 
 
+func _build_tables() -> void:
+	for def in HungryHunters.shared_catalogue().npcs:
+		_hunter_masses[def.id] = HungryHunters.mass_of(def.id)
+	for item: StringName in HungryContent.ITEM_IDS:
+		_item_tints[item] = HungryContent.item_colour(item)
+
+
 func _process(delta: float) -> void:
 	if not Engine.is_editor_hint():
 		present_beacons(delta)
@@ -170,15 +182,19 @@ func _process(delta: float) -> void:
 ##
 ## Returns how many pinged this frame. Public so a check can step it.
 func present_beacons(delta: float) -> int:
-	var native := _native()
+	var native := HungryFallNative.canvas
 	if world == null or native == null:
 		return 0
 
 	var pinged: PackedInt64Array = native.beacons_advance(world.monsters(), _beacons, delta)
-	for id in pinged:
-		beacon_pulsed.emit(id, world.monster_for(id).centre())
-
+	if not pinged.is_empty():
+		_on_pinged(pinged)
 	return pinged.size()
+
+
+func _on_pinged(ids: PackedInt64Array) -> void:
+	for id in ids:
+		beacon_pulsed.emit(id, world.monster_for(id).centre())
 
 
 ## How many beacons are being drawn, for a check.
@@ -235,7 +251,7 @@ func _visible() -> Rect2:
 func _draw() -> void:
 	if world == null or world.arena == null:
 		return
-	var native := _native()
+	var native := HungryFallNative.canvas
 	if native == null:
 		return
 	var view := _view()
@@ -248,25 +264,6 @@ func _draw() -> void:
 	_draw_projectiles(native)
 	_draw_monsters(native, view)
 	_draw_beacons(native, view)
-
-
-## gs-sim's [code]GSSimHungerCanvas[/code]: one call a layer. There is no script twin; without gs-sim nothing is drawn
-## and this says so once.
-static func _native() -> Object:
-	if not _native_asked:
-		_native_asked = true
-		if GSSim.has(&"hunger_canvas"):
-			_native_canvas = ClassDB.instantiate(GSSim.MODULES[&"hunger_canvas"])
-		if _native_canvas == null:
-			push_error("hungry_renderer: gs-sim is not installed, so the field cannot be drawn")
-	return _native_canvas
-
-
-## What a mass must be over another's to eat it.
-func _eat_ratio() -> float:
-	if world.tunables != null and world.tunables.mass_rules != null:
-		return world.tunables.mass_rules.eat_ratio
-	return 1.25
 
 
 ## The level. Read from the same [HungryLayout] the client predicts itself against, which
@@ -295,28 +292,24 @@ func _draw_hazards(native: Object, view: Rect2) -> void:
 func _draw_hunters(native: Object, view: Rect2) -> void:
 	if hunters == null:
 		return
-	if _hunter_masses.is_empty():
-		for def in HungryHunters.shared_catalogue().npcs:
-			_hunter_masses[def.id] = HungryHunters.mass_of(def.id)
 	var mine := world.monster_for(local_player_id)
 	var my_mass := mine.mass() if mine != null and mine.alive else 0.0
 	native.hunters(
-		self, view, hunters.hunters(), _hunter_masses, my_mass, _eat_ratio(),
-		PackedColorArray([prey_colour, threat_colour])
+		self, view, hunters.hunters(), _hunter_masses, my_mass, world.tunables.mass_rules.eat_ratio,
+		_ring_colours
 	)
 
 
 func _draw_ground(native: Object, view: Rect2) -> void:
 	var anchor := camera.global_position if camera != null else Vector2.ZERO
-	var colours := PackedColorArray([void_colour, background, grid_line, wall])
-	native.ground(self, view, world.arena.bounds, anchor, colours)
+	native.ground(self, view, world.arena.bounds, anchor, _ground_colours)
 
 
 var _crumbs := HungryCrumbs.new()
 
 
-## The radii and colours gs-sim's canvas draws the field's drops with, built at the first drawn frame.
-var _item_radii := PackedFloat64Array()
+## The radii and colours gs-sim's canvas draws the field's drops with.
+var _item_radii := PackedFloat64Array([HungryContent.FRUIT_RADIUS, HungryContent.ITEM_RADIUS]) + PackedFloat64Array(HungryContent.FOOD_TIER_RADIUS)
 var _item_tints: Dictionary[Variant, Variant] = {}
 
 
@@ -324,15 +317,7 @@ func _draw_field(native: Object, view: Rect2) -> void:
 	var field := world.field
 	var ids := world.arena.grid.query_rect(view)
 	_crumbs.draw(self, field, ids, food_colours)
-	if _item_radii.is_empty():
-		_item_radii = PackedFloat64Array([HungryContent.FRUIT_RADIUS, HungryContent.ITEM_RADIUS])
-		_item_radii.append_array(PackedFloat64Array(HungryContent.FOOD_TIER_RADIUS))
-		for item: StringName in HungryContent.ITEM_IDS:
-			_item_tints[item] = HungryContent.item_colour(item)
-	var colours := PackedColorArray([planted_colour])
-	colours.append_array(PackedColorArray(HungryContent.FRUIT_COLOURS))
-	colours.append_array(PackedColorArray(HungryContent.ITEM_COLOURS))
-	native.field_items(self, field, PackedInt64Array(ids), _item_radii, colours)
+	native.field_items(self, field, PackedInt64Array(ids), _item_radii, _item_colours)
 
 
 func _draw_projectiles(native: Object) -> void:
@@ -341,14 +326,14 @@ func _draw_projectiles(native: Object) -> void:
 
 func _draw_monsters(native: Object, view: Rect2) -> void:
 	var monsters := world.monsters()
-	var rings := PackedColorArray([prey_colour, threat_colour]) if show_threat else PackedColorArray()
 	var riders: PackedFloat64Array = native.monsters(
-		self, view, monsters, local_player_id, _alpha, all_simulated_here, _eat_ratio(), rings,
+		self, view, monsters, local_player_id, _alpha, all_simulated_here,
+		world.tunables.mass_rules.eat_ratio, _ring_colours if show_threat else _no_rings,
 		_font if show_names else null
 	)
 	var changed: PackedInt64Array = native.riders(monsters, riders, _riders)
 	for i in changed:
-		_dress_rider(monsters[int(riders[i])], Vector2(riders[i + 1], riders[i + 2]), riders[i + 3])
+		_on_rider_changed(monsters[int(riders[i])], Vector2(riders[i + 1], riders[i + 2]), riders[i + 3])
 
 
 ## Every beacon: a ring round the monster when it is anywhere near the screen, and a
@@ -362,7 +347,7 @@ func _draw_beacons(native: Object, view: Rect2) -> void:
 
 
 ## Builds, dresses or resizes one player's rider: only when gs-sim says it is new or its avatar or size changed.
-func _dress_rider(monster: HungryMonster, at: Vector2, radius: float) -> void:
+func _on_rider_changed(monster: HungryMonster, at: Vector2, radius: float) -> void:
 	var rider: HungryRider = _riders.get(monster.id)
 
 	if rider == null:

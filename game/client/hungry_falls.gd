@@ -51,17 +51,19 @@ var _live: Array = []
 
 
 ## Every fall's step and picture in one gs-sim call each, on this node: under the riders, as the falls are.
+# native-twin: GSSimHungerCanvas.falls_advance
 func _process(delta: float) -> void:
 	if _live.is_empty():
 		return
-	var canvas := HungryFallNative.canvas()
+	var canvas := HungryFallNative.canvas
 	if canvas != null and canvas.falls_advance(_live, world, delta) == 0:
 		_live.clear()
 	queue_redraw()
 
 
+# native-twin: GSSimHungerCanvas.falls_draw
 func _draw() -> void:
-	var canvas := HungryFallNative.canvas()
+	var canvas := HungryFallNative.canvas
 	if canvas != null and not _live.is_empty():
 		canvas.falls_draw(self, _live)
 

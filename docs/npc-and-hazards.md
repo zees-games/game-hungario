@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Hunters and hazards
 
 ## Hunters: gs-npc, gs-npc-ai and the director

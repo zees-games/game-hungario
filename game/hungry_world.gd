@@ -124,6 +124,7 @@ var _registered_name: StringName = &""
 
 ## The loops of [method tick] in gs-sim, when it can take them.
 var _native_tick := HungryWorldNative.new()
+var _one: Array[HungryMonster] = [null]
 ## Every monster's mass as [method _sync_flags] left it, in order; empty when the script did it.
 var _masses := PackedFloat64Array()
 
@@ -169,6 +170,7 @@ func setup() -> GSResult:
 		return catalogue_valid
 
 	_build_arena()
+	_native_tick.setup(self)
 
 	motor = GS2DMotor.with_tunables(tunables)
 	motor.body = arena.body
@@ -556,7 +558,8 @@ func attach_piece(
 		monster.flags = monster.effect_flags(_tick)
 		GS2DAdminModifiers.adopt(piece.state, monster.admin)
 
-	_native_tick.sweep([monster], _tick)
+	_one[0] = monster
+	_native_tick.sweep(_one, _tick)
 
 	piece_created.emit(piece)
 	return piece
@@ -761,7 +764,7 @@ func _simulate_monsters(commands: Dictionary, delta: float) -> void:
 			_throw(monster, command)
 		if (pressed & GS2DCommand.BUTTON_EJECT) != 0:
 			_eject(monster, command)
-	if _native_tick.roams_itself(self):
+	if _native_tick.roams_itself:
 		for monster in all:
 			if monster.alive:
 				_roam(monster, monster.last_command, delta)
@@ -771,8 +774,10 @@ func _simulate_monsters(commands: Dictionary, delta: float) -> void:
 
 
 ## Moves one monster's pieces and pushes them apart. The spec of gs-sim's `GSSimHunger.roam`.
+# native-twin: GSSimHunger.roam_all
 func _roam(monster: HungryMonster, _command: GS2DCommand, _delta: float) -> void:
-	_native_tick.roam_all(self, [monster], _tick, is_authority)
+	_one[0] = monster
+	_native_tick.roam_all(self, _one, _tick, is_authority)
 
 
 ## Food, fruit and item drops.
@@ -1303,7 +1308,7 @@ func _land(shot: HungryProjectile, at: Vector2, hit_player: int) -> void:
 
 ## Takes back every slot that landed inside the level's own geometry.
 func _cull_blocked(ids: Array[int]) -> Array[int]:
-	if layout == null or layout.is_empty() or not is_authority:
+	if layout == null or layout.is_empty() or not is_authority or HungryWorldNative.LayoutNative.level == null:
 		return ids
 
 	var kept: Array[int] = []

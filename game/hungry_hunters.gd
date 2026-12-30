@@ -46,6 +46,7 @@ var director: GSNpcDirector = null
 
 ## The world this hunts in. Set before [method setup].
 var world: HungryWorld = null
+const NOBODY: Dictionary[Variant, Variant] = {}
 var _native := HungryWorldNative.new()
 
 ## Whether this end actually runs hunters. A client mirrors and never spawns.
@@ -416,23 +417,14 @@ func _keep_out_of_the_level() -> void:
 	if world == null or world.layout == null or world.layout.is_empty():
 		return
 
-	var bodies := _hunter_bodies()
-	if bodies == null:
+	if _bodies == null:
 		return
 	var bounds := world.arena.bounds if world.arena != null else Rect2()
-	bodies.keep_hunters_clear(spawner.all_npcs(), _kind_masses, bounds, world.layout.blocks)
+	_bodies.keep_hunters_clear(spawner.all_npcs(), _kind_masses, bounds, world.layout.blocks)
 
 
 ## gs-sim's one call over every hunter's body; null without the library.
-var _bodies: RefCounted = null
-var _bodies_asked := false
-
-
-func _hunter_bodies() -> RefCounted:
-	if not _bodies_asked:
-		_bodies_asked = true
-		_bodies = GSNativeHooks.make(&"GSSimHungerBody", "hunters pass through rocks and are drawn where they spawned")
-	return _bodies
+var _bodies: RefCounted = GSNativeHooks.make(&"GSSimHungerBody", "hunters pass through rocks and are drawn where they spawned")
 
 
 var _tags: Dictionary[int, StringName] = {}
@@ -455,21 +447,26 @@ var _kind_masses: Dictionary[StringName, float] = {}
 
 
 ## Tells the spawner who a hunter may notice, and the director how hunted each of them is.
+# native-twin: GSSimHunger.hunted
 func _tell_of_players() -> void:
 	var seen := _native.hunted(world.monsters(), _hunters, _kind_masses, eat_ratio(), PRESSURE_REACH)
 	var ids: PackedInt64Array = seen[0]
 
 	if ids != _told_ids:
-		for id in _told_ids:
-			if not ids.has(id):
-				director.forget_player(_tag(id))
-		_told_ids = ids
-		_told_names = []
-		for id in ids:
-			_told_names.append(_tag(id))
+		_on_players_changed(ids)
 
 	spawner.set_candidate_rows(_told_names, seen[1], seen[2], &"player")
 	director.report_rows(_told_names, seen[1], seen[3])
+
+
+func _on_players_changed(ids: PackedInt64Array) -> void:
+	for id in _told_ids:
+		if not ids.has(id):
+			director.forget_player(_tag(id))
+	_told_ids = ids
+	_told_names = []
+	for id in ids:
+		_told_names.append(_tag(id))
 
 
 ## A hunter and a monster meeting. The same ratio everything else in this game uses.
@@ -479,7 +476,7 @@ func _resolve_eating() -> void:
 
 	for i in range(0, met.size(), 4):
 		var wire_id := met[i]
-		var state: Dictionary = _hunters.get(wire_id, {})
+		var state: Dictionary = _hunters.get(wire_id, NOBODY)
 		var monster := monsters[met[i + 1]]
 		var piece := world.piece_for(met[i + 2])
 
@@ -565,9 +562,8 @@ func _on_removed(npc: GSNpcInstance, reason: StringName) -> void:
 
 
 func _broadcast_all() -> void:
-	var bodies := _hunter_bodies()
-	if bodies != null:
-		bodies.place_hunters(_hunters, _instance_of_wire, spawner.all_npcs())
+	if _bodies != null:
+		_bodies.place_hunters(_hunters, _instance_of_wire, spawner.all_npcs())
 
 	for wire_id in _hunters.keys():
 		hunter_changed.emit(int(wire_id))
@@ -613,7 +609,7 @@ func count() -> int:
 
 
 func state_of(wire_id: int) -> Dictionary:
-	return (_hunters.get(wire_id, {}) as Dictionary).duplicate()
+	return (_hunters.get(wire_id, NOBODY) as Dictionary).duplicate()
 
 
 ## Everything the authority holds, as `[wire_id, kind_index, at, radius, alive]` rows.

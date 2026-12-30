@@ -390,7 +390,7 @@ func _test_famine() -> void:
 		var commands: Dictionary = {}
 
 		for monster in world.monsters():
-			commands[monster.id] = HungryBot.command_for(world, monster, ticks)
+			commands[monster.id] = HungryBot.commands_for(world, [monster], ticks)[0]
 
 		world.tick(commands)
 		ticks += 1
@@ -443,7 +443,7 @@ func _test_feast() -> void:
 		var commands: Dictionary = {}
 
 		for monster in world.monsters():
-			commands[monster.id] = HungryBot.command_for(world, monster, ticks)
+			commands[monster.id] = HungryBot.commands_for(world, [monster], ticks)[0]
 
 		world.tick(commands)
 		ticks += 1

@@ -59,6 +59,9 @@ var spawner: GSPropSpawner = null
 var world: HungryWorld = null
 
 var _placements: Dictionary = {}
+## Every placement as [code](x, y, radius)[/code] and its number in [constant EFFECTS], for gs-sim.
+var _places := PackedVector3Array()
+var _effects := PackedInt64Array()
 var _instance_of_place: Dictionary = {}
 var _place_of_instance: Dictionary = {}
 var _next_place_id: int = 1
@@ -255,7 +258,7 @@ func place(owner_id: int, hazard_id: StringName, at: Vector2) -> GSResult:
 	_placements[place_id] = {"def": def, "at": bounded, "owner": owner_id}
 	_instance_of_place[place_id] = instance.instance_id
 	_place_of_instance[instance.instance_id] = place_id
-	_rebuild_obstacles()
+	_on_placements_changed()
 
 	placed.emit(place_id, def, bounded)
 	return GSResult.success(place_id)
@@ -305,7 +308,7 @@ func _on_removed(instance: GSPropInstance, _reason: StringName) -> void:
 	_place_of_instance.erase(instance.instance_id)
 	_instance_of_place.erase(place_id)
 	_placements.erase(place_id)
-	_rebuild_obstacles()
+	_on_placements_changed()
 
 	cleared.emit(place_id)
 
@@ -319,26 +322,29 @@ func _on_removed(instance: GSPropInstance, _reason: StringName) -> void:
 ## side; and a spike has to burst before eating, or a piece is swallowed on the tick it was
 ## supposed to be scattered. That is the same ordering argument [HungryWorld.tick] already
 ## makes about merges and projectiles.
+# native-twin: GSSimHunger.hazards
 func resolve() -> void:
 	if not authoritative or world == null or _placements.is_empty():
 		return
 
 	var monsters := world.monsters()
 	if GSNativeHooks.overridden(self, HungryHazards, RESOLVE_HOOKS, CHANNEL):
-		for monster in monsters:
-			if monster.alive:
-				for piece in monster.pieces:
-					_resolve_piece(monster, piece)
+		_on_pieces_asked(monsters)
 		return
 
-	var places := PackedVector3Array()
-	var effects := PackedInt64Array()
-	for placement: Dictionary in _placements.values():
-		var at: Vector2 = placement["at"]
-		places.push_back(Vector3(at.x, at.y, radius_of(placement["def"])))
-		# A lure does nothing to a player: what it does to the hunters is theirs.
-		effects.push_back(EFFECTS.find(effect_of(placement["def"])))
-	var burst := _native.hazards(monsters, places, effects)
+	var burst := _native.hazards(monsters, _places, _effects)
+	if not burst.is_empty():
+		_on_burst(monsters, burst)
+
+
+func _on_pieces_asked(monsters: Array[HungryMonster]) -> void:
+	for monster in monsters:
+		if monster.alive:
+			for piece in monster.pieces:
+				_resolve_piece(monster, piece)
+
+
+func _on_burst(monsters: Array[HungryMonster], burst: PackedInt64Array) -> void:
 	for i in range(0, burst.size(), 2):
 		var id := monsters[burst[i]].id
 		# A player still behind their loading cover is not burst.
@@ -364,7 +370,7 @@ func adopt(place_id: int, hazard_id: StringName, at: Vector2) -> void:
 		return
 
 	_placements[place_id] = {"def": def, "at": at, "owner": 0}
-	_rebuild_obstacles()
+	_on_placements_changed()
 	placed.emit(place_id, def, at)
 
 
@@ -373,13 +379,13 @@ func drop(place_id: int) -> void:
 		return
 
 	_placements.erase(place_id)
-	_rebuild_obstacles()
+	_on_placements_changed()
 	cleared.emit(place_id)
 
 
 func forget_all() -> void:
 	_placements.clear()
-	_rebuild_obstacles()
+	_on_placements_changed()
 
 
 # --- Reading ---------------------------------------------------------------
@@ -414,20 +420,22 @@ func lures() -> PackedVector2Array:
 	return out
 
 
-func _rebuild_obstacles() -> void:
-	var out := PackedVector3Array()
+func _on_placements_changed() -> void:
+	_obstacles = PackedVector3Array()
+	_places = PackedVector3Array()
+	_effects = PackedInt64Array()
 
-	for entry in _placements.values():
-		var placement: Dictionary = entry
+	for placement: Dictionary in _placements.values():
 		var def: GSPropDef = placement["def"]
-
-		if effect_of(def) != &"block":
-			continue
-
 		var at: Vector2 = placement["at"]
-		out.append(Vector3(at.x, at.y, radius_of(def)))
+		var circle := Vector3(at.x, at.y, radius_of(def))
+		var effect := EFFECTS.find(effect_of(def))
+		_places.push_back(circle)
+		# A lure does nothing to a player: what it does to the hunters is theirs.
+		_effects.push_back(effect)
 
-	_obstacles = out
+		if effect == 0:
+			_obstacles.push_back(circle)
 
 
 ## Everything the authority holds, as `[place_id, kind_index, at]` rows.

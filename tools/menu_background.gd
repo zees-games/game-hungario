@@ -73,7 +73,7 @@ func _film(client: Node) -> void:
 	sampler.set("command_source", func() -> Variant:
 		_steered += 1
 		var me: Object = world.monster_for(1)
-		return HungryBot.command_for(world, me, _steered) if me != null else null)
+		return HungryBot.commands_for(world, [me], _steered)[0] if me != null else null)
 	camera.set("monster_source", func() -> Variant: return null)
 	camera.set("position_source", func() -> Variant: return _crowd(world))
 	camera.set("base_zoom", ZOOM)

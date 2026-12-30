@@ -18,9 +18,6 @@ var worth_of: Callable = Callable()
 
 ## The base grid's gs-sim state once a bot has asked for it, with rules and worths set.
 var _native: Variant = null
-## Whether the native grid also judges the pieces it sees (`forage_judged`, gs-sim after 0.2.7);
-## an older library forages and the script judges.
-var judges := false
 
 
 func _init(p_cell_size: float = 128.0) -> void:
@@ -30,17 +27,20 @@ func _init(p_cell_size: float = 128.0) -> void:
 ## The base grid's own gs-sim state with this game's rules and worths, set on the first ask.
 func native() -> Variant:
 	if _native == null:
-		_native = kernel()
-		_set_rules(_native)
-		for id: int in ids(): _native.set_worth(id, _worth(id))
-		judges = _native.has_method(&"forage_judged")
+		_build_native()
 	return _native
+
+
+func _build_native() -> void:
+	_native = kernel()
+	_set_rules(_native)
+	for id: int in ids():
+		_native.set_worth(id, _worth(id))
 
 
 ## Forgets the rules and worths; the next [method native] sets them again.
 func drop_native() -> void:
 	_native = null
-	judges = false
 
 
 func place(id: int, position: Vector2, radius: float = 0.0) -> void:

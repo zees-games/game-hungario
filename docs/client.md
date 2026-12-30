@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The client: rider, sound, settings, presentation and screens
 
 ## The rider comes from the cloud, and from the build when it does not

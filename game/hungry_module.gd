@@ -172,8 +172,7 @@ func _game_unload() -> void:
 		for bot_id in _bots.keys():
 			world.remove_player(int(bot_id))
 
-	_bots.clear()
-	_bot_commands.clear()
+	clear_bots()
 
 	if backbone != null and is_instance_valid(backbone):
 		# A try only: `report_offline` suspends and this is not a coroutine, so the request is
@@ -243,8 +242,7 @@ func _module_game_changed(content_key: String) -> void:
 
 	# The bots are the old world's. Their ids are not reused, because a client that still
 	# holds the old monster under that id would otherwise be handed a new one silently.
-	_bots.clear()
-	_bot_commands.clear()
+	clear_bots()
 
 	world.start(tick)
 

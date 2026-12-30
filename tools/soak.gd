@@ -115,7 +115,7 @@ func _release_world() -> void:
 func _step(_delta: float) -> void:
 	var commands: Dictionary = {}
 	for monster in _world.monsters():
-		commands[monster.id] = HungryBot.command_for(_world, monster, _tick)
+		commands[monster.id] = HungryBot.commands_for(_world, [monster], _tick)[0]
 	_world.tick(commands)
 	_tick += 1
 

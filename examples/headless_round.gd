@@ -1200,7 +1200,7 @@ func _test_what_a_bot_travels_at() -> void:
 
 	var bots := _travel_ratio(world, ids, TICK_RATE * 30, TICK_RATE * 2,
 		func(m: HungryMonster, t: int) -> GS2DCommand:
-			return HungryBot.command_for(world, m, t))
+			return HungryBot.commands_for(world, [m], t)[0])
 	print(("        eight bots over 28 s of classic: %.1f u/s against a ground speed of %.1f (%.3f); "
 		+ "%.0f%% of piece-ticks at 95%% or more of it, %.0f%% under half")
 		% [bots["actual"], bots["ground"], bots["ratio"], bots["full"] * 100.0, bots["crawl"] * 100.0])
@@ -1319,7 +1319,7 @@ func _test_full_round() -> void:
 		var commands: Dictionary = {}
 
 		for monster in world.monsters():
-			commands[monster.id] = HungryBot.command_for(world, monster, ticks)
+			commands[monster.id] = HungryBot.commands_for(world, [monster], ticks)[0]
 
 		world.tick(commands)
 		ticks += 1

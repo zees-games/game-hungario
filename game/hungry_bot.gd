@@ -50,30 +50,41 @@ const SPLIT_REACH := 3.2
 const THROW_REACH := 700.0
 
 
-## gs-sim's `GSSimHungerBot`, made on the first batched ask.
-static var _batch: Object = null
-static var _asked := false
+## A rule set's own answer on splitting, asked after gs-sim's bots have decided.
+const SPLIT_HOOKS: PackedStringArray = ["can_split"]
+
+## gs-sim's `GSSimHungerBot`, null without the library.
+static var _batch: Object = GSNativeHooks.make(&"GSSimHungerBot", "the bots stand still")
+## What a medium bot decides by, in the order [code]GSSimHungerBot.rules[/code] reads it.
+static var _base := PackedFloat64Array([
+	SIGHT, FLEE_MARGIN, SPLIT_REACH, THROW_REACH, FEAR_RATIO, HungryContent.MAX_CARRIED, HungryNetCommand.MAX_REACH,
+	GS2DCommand.BUTTON_SPLIT, GS2DCommand.BUTTON_ACTION])
 
 
 ## Writes what every bot wants this tick into [param commands], id -> the [GS2DCommand] the caller keeps for that bot
 ## (empty for one with no living monster). One call for all of them, and the same objects every tick.
+# native-twin: GSSimHungerBot.drive
 static func drive(world: HungryWorld, commands: Dictionary[int, GS2DCommand], tick: int) -> void:
 	var grid := world.arena.grid as HungryGrid if world != null else null
 
-	if commands.is_empty() or grid == null or grid.native() == null or not _ready():
+	if commands.is_empty() or grid == null or grid.native() == null or _batch == null:
 		return
 
 	var rules := world.tunables.mass_rules
-	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, ["can_split"], "hunger_bot")
+	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, SPLIT_HOOKS, "hunger_bot")
 
 	_batch.drive(
-		grid.native(), world._monsters, world._pieces, commands, world.arena.bounds, tick, _rules_row(world, asks))
+		grid.native(), world._monsters, world._pieces, commands, world.arena.bounds, tick, _batch.rules(rules, GSBotSettings.of(world).profile, _medium, _base, asks))
 
 	if asks:
-		for id: int in commands:
-			var monster := world.monster_for(id)
-			if monster != null:
-				_veto_split(rules, monster, commands[id])
+		_on_split_asked(world, commands)
+
+
+static func _on_split_asked(world: HungryWorld, commands: Dictionary[int, GS2DCommand]) -> void:
+	for id: int in commands:
+		var monster := world.monster_for(id)
+		if monster != null:
+			_on_split_wanted(world.tunables.mass_rules, monster, commands[id])
 
 
 ## The command each of [param monsters] wants this tick, in their order; a null or dead one gets an empty command.
@@ -91,56 +102,26 @@ static func commands_for(
 
 	var grid := world.arena.grid as HungryGrid if world != null else null
 
-	if grid == null or grid.native() == null or not _ready():
+	if grid == null or grid.native() == null or _batch == null:
 		return commands
 
 	var rules := world.tunables.mass_rules
-	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, ["can_split"], "hunger_bot")
+	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, SPLIT_HOOKS, "hunger_bot")
 
 	_batch.fill(
-		grid.native(), monsters, world._pieces, commands, world.arena.bounds, tick, _rules_row(world, asks))
+		grid.native(), monsters, world._pieces, commands, world.arena.bounds, tick, _batch.rules(rules, GSBotSettings.of(world).profile, _medium, _base, asks))
 
 	if asks:
 		for i in monsters.size():
-			_veto_split(rules, monsters[i], commands[i])
+			_on_split_wanted(rules, monsters[i], commands[i])
 
 	return commands
 
 
-## The numbers gs-sim's bots decide by. With an overridden `can_split` it is asked afterwards, so nothing forbids here.
-static func _rules_row(world: HungryWorld, asks: bool) -> PackedFloat64Array:
-	var rules := world.tunables.mass_rules
-	var skill := GSBotSettings.of(world).profile
-	return PackedFloat64Array([
-		SIGHT * skill.sight / _medium.sight,
-		FLEE_MARGIN * clampf(_medium.reaction / maxf(skill.reaction, 0.05), 0.25, 3.0),
-		SPLIT_REACH, THROW_REACH, FEAR_RATIO, rules.eat_ratio,
-		0.0 if asks else rules.min_split_mass, float(1 << 30) if asks else float(rules.max_pieces),
-		skill.aim_floor, skill.aim_error,
-		HungryContent.MAX_CARRIED, HungryNetCommand.MAX_REACH,
-		GS2DCommand.BUTTON_SPLIT, GS2DCommand.BUTTON_ACTION,
-	])
-
-
-static func _ready() -> bool:
-	if not _asked:
-		_asked = true
-		if GSSim.has(&"hunger_bot"):
-			_batch = ClassDB.instantiate(&"GSSimHungerBot")
-		if _batch == null:
-			push_error("hungry_bot: gs-sim is not installed, so the bots stand still")
-	return _batch != null
-
-
 ## Takes back a split an overridden [method GS2DMassRules.can_split] refuses.
-static func _veto_split(rules: GS2DMassRules, monster: HungryMonster, command: GS2DCommand) -> void:
+static func _on_split_wanted(rules: GS2DMassRules, monster: HungryMonster, command: GS2DCommand) -> void:
 	if command.buttons & GS2DCommand.BUTTON_SPLIT == 0:
 		return
 	var head := monster.rider_piece()
 	if head == null or not rules.can_split(head.mass(), monster.piece_count()):
 		command.set_button(GS2DCommand.BUTTON_SPLIT, false)
-
-
-## The command one bot wants this tick. Many bots are asked with [method commands_for].
-static func command_for(world: HungryWorld, monster: HungryMonster, tick: int) -> GS2DCommand:
-	return commands_for(world, [monster], tick)[0]

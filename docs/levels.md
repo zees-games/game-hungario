@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Modes and levels
 
 Eight modes. `classic`, `frenzy`, `famine` and `feast` are dials; `gauntlet`, `warrens`, `reef` and `shallows` are shapes, built by `HungryLayout` and tuned by `HungryPreset`. Every number below is in `hungry_layout.gd` or `hungry_preset.gd` as a named constant; this file says why it is that number.

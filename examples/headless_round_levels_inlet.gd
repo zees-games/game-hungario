@@ -277,7 +277,7 @@ func _the_inlet_bots_playing_on_their_own(preset: HungryPreset, bounds: Rect2, l
 		var commands := {}
 
 		for m in bots.monsters():
-			commands[m.id] = HungryBot.command_for(bots, m, tick)
+			commands[m.id] = HungryBot.commands_for(bots, [m], tick)[0]
 
 		bots.tick(commands)
 
