@@ -124,6 +124,8 @@ var _registered_name: StringName = &""
 
 ## The loops of [method tick] in gs-sim, when it can take them.
 var _native_tick := HungryWorldNative.new()
+## Who eats whom.
+var _feast: RefCounted = GSNativeHooks.make(&"GSSimHungerFeast", "monsters do not eat each other")
 var _one: Array[HungryMonster] = [null]
 ## Every monster's mass as [method _sync_flags] left it, in order; empty when the script did it.
 var _masses := PackedFloat64Array()
@@ -717,10 +719,9 @@ func client_tick(tick_value: int) -> void:
 	if spectate != null:
 		spectate.tick(1.0 / float(tick_rate))
 
-	for shot in projectiles():
-		# A defensive prune only: every resolved projectile sends a reliable impact event, but a client that lost one would draw the shot flying for ever.
-		if shot.distance_at(tick_value, tick_rate) > HungryContent.THROW_RANGE * 1.3:
-			_shots.erase(shot.id)
+	# A defensive prune only: every resolved projectile sends a reliable impact event, but a client that lost one would draw the shot flying for ever.
+	if _feast != null:
+		_feast.forget_throws(_shots, tick_value, tick_rate, HungryContent.THROW_SPEED, HungryContent.THROW_RANGE * 1.3)
 
 
 ## Advances one piece by one tick. The unit of client-side prediction.
@@ -887,52 +888,12 @@ func _take_item(monster: HungryMonster, grid_id: int) -> bool:
 	return true
 
 
-## Monsters eating monsters.
+## Monsters eating monsters, in id order, so two machines resolve the same collisions in the same order. The maw fruit
+## lowers the ratio rather than raising the eater's mass, which would also make them slower and wider.
+# native-twin: GSSimHungerFeast.feast
 func _resolve_pieces() -> void:
-	var rules := tunables.mass_rules
-	var eaten := {}
-
-	# In id order, so two machines resolve the same collisions in the same order (dictionary order is no guarantee).
-	# The `eaten` set because one piece can be in range of two eaters on the same tick.
-	var pairs := _native_tick.prey_pairs(self, monsters(), _tick)
-
-	for at in range(0, pairs.size(), 2):
-		var other_id := pairs[at + 1]
-
-		if eaten.has(pairs[at]) or eaten.has(other_id):
-			continue
-
-		var piece: HungryPiece = _pieces.get(pairs[at])
-		var victim: HungryPiece = _pieces.get(other_id)
-
-		if piece == null or victim == null:
-			continue
-
-		var eater := monster_for(piece.owner_id)
-
-		if eater == null or eater.has_effect(HungryContent.FLAG_PROTECTED, _tick):
-			continue
-
-		var prey := monster_for(victim.owner_id)
-
-		if prey == null or prey.has_effect(HungryContent.FLAG_PROTECTED, _tick):
-			continue
-
-		if not can_be_harmed(prey.id):
-			continue
-
-		# The maw fruit lowers the ratio rather than raising the eater's mass: raising
-		# the mass would also make them slower and wider, which is not what eating a
-		# fruit called "maw" should do.
-		if piece.mass() < victim.mass() * rules.eat_ratio * eater.eat_ratio_multiplier(_tick):
-			continue
-
-		if piece.position().distance_to(victim.position()) \
-				> piece.radius() * rules.eat_overlap:
-			continue
-
-		eaten[other_id] = true
-		_absorb(piece, victim, rules)
+	if _feast != null:
+		_feast.feast(self, _native_tick.prey_pairs(self, monsters(), _tick), _tick, HungryContent.MAW_RATIO_MULTIPLIER)
 
 
 ## Whether [param player_id] may be eaten, burst, hit or hunted now. False only while their
