@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The netcode
 
 gs-net does the replication; `game/net/` is this game's bridge onto it. Read gs-net's [docs/](../../gs-net/docs/README.md) for the mechanism; this file is what is specific to a game whose entity count changes every second.

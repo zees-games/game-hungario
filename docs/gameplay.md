@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Gameplay: the monster, the field, and what a player brings
 
 ## A player is a set, and the pointer is a point

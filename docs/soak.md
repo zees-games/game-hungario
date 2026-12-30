@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Bot soak
 
 `./game.sh soak [mode] [minutes]` runs `tools/soak.tscn`: eight `HungryBot`s play rounds back to back in one mode (`classic`, `frenzy`, `gauntlet`, `warrens`, `reef`, `shallows`) on a real `HungryWorld`, driven by gs-bot's `GSBotSoak` with gs-spawn's `GSSpawnWatch` for stuck verdicts. The report is `.godot/test-logs/soak-<mode>.json` and one `SOAK {...}` line; the exit code is 1 on failure. Kills are not a signal (eating each other is the game working), there is no navigation query for a monster so off-nav and unreachable are off, and a bot between rounds or dead has no goal. The mover position is the rider piece's head.

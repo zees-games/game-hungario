@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Server services: chat, voice, moderation, stats, the vote, the browser
 
 `HungryServices` wires chat, moderation and voice to this arena's people and wire. It is this game's own copy, not gs-game's `GSGameServices`: hungario has not been converted to gs-game yet (gs-game's CLAUDE.md lists it with arena and Airdrift, and says to convert arena first).

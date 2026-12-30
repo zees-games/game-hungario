@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The suites, and what each one can see
 
 `./game.sh test` parses every script and runs all seven suites with a timeout and the stderr check; `./game.sh test NAME` runs one. Every suite counts sections entered against sections that ran to their last line **and** has a `CHECKS` total; why both is in the family's [testing.md](../../../docs/testing.md#two-guards-every-suite-written-since-has-and-why-the-first-one-is-not-enough). Anything that returns early from a section has to call `_done()` first. Add `-- --verbose` to `dedicated`, `sandbox` or `content` when the reason is in a log line rather than an assertion.
