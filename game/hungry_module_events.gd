@@ -33,44 +33,6 @@ func _on_seated(session: GSClientSession) -> void:
 	# The welcome is not sent from here: `client_spawn` ends signon but the client builds its scene
 	# after it, so the peer is never ready yet. See [method _on_peer_admitted].
 
-## A peer said it can receive: now it can be welcomed.
-func _on_peer_admitted(peer_id: int, player_id: int) -> void:
-	var session := server.session_by_userid(player_id) if server != null else null
-
-	if session == null or session.peer_id != peer_id or not _joined.has(session.userid):
-		return
-
-	_welcome(session)
-
-## What somebody is told once they are in: the backlog, and what is already in the arena.
-## After the admission, never before: sent before the client builds its scene it is lost, one
-## "Node not found" per call.
-func _welcome(session: GSClientSession) -> void:
-	if not hbridge.peer_is_ready(session.peer_id):
-		return
-
-	if hservices != null:
-		# The backlog: what was said before they walked in. gs-chat computes it per peer,
-		# because a channel with `backlog = 0` — the proximity one — must not replay a
-		# line somebody said quietly in a corner to a stranger who was not there.
-		for line in hservices.chat.backlog_for(session.peer_id):
-			hbridge.send_chat(session.peer_id, line)
-
-		hservices.chat.join_notice(session.peer_id, HungryServices.CHANNEL_ALL)
-
-	# The hunters and the hazards already in the arena. A client that joined mid-wave
-	# would otherwise be told about a hunter only when it next moved, and would walk
-	# through a rock in the meantime — both ends resolve the same list.
-	if hunters != null:
-		for row in hunters.wire_rows():
-			hbridge.send_hunter(
-				session.peer_id, row[0], row[1], row[2], row[3], row[4]
-			)
-
-	if hazards != null:
-		for row in hazards.wire_rows():
-			hbridge.send_hazard(session.peer_id, row[0], row[1], row[2], true)
-
 func _on_client_disconnected(session: GSClientSession, _reason: String) -> void:
 	if not _joined.has(session.userid):
 		return
@@ -117,28 +79,6 @@ func _on_player_chat(event: GSEvent) -> void:
 		session.peer_id, HungryServices.CHANNEL_ALL, event.get_string("text")
 	)
 
-func _on_say_requested(peer_id: int, channel_id: StringName, text: String) -> void:
-	var said := hservices.chat.submit(peer_id, channel_id, text)
-
-	if not said.ok and said.error != null:
-		# Back to the sender and nowhere else. gs-chat is deliberate that a rate-limited
-		# or gagged player must not be able to measure the difference from outside, and a
-		# refusal broadcast to the room is exactly that measurement.
-		hservices.chat.notice(peer_id, said.error.message, channel_id)
-
-## A voice frame. Relayed, never inspected — the router stamps the speaker from the
-## transport's own sender id, and without that any client can put words in any other
-## player's mouth.
-func _on_voice_requested(peer_id: int, payload: PackedByteArray) -> void:
-	hservices.voice.relay(peer_id, payload)
-
-func _on_chat_accepted(message: GSChatMessage, _recipients: PackedInt32Array) -> void:
-	# Nothing to draw over a head here — a monster is not a nameplate — but the server's
-	# own view of who last spoke is what `hungry_status` reports from, and it is taken off
-	# the accepted line rather than off the request so a refused one is not counted.
-	if message.sender_peer > 0:
-		_last_spoke = message.sender_name
-
 ## An unclaimed `!command` from chat.
 ## Routed into gs-server's console with the player's permissions, not a second command table, so
 ## it is permission-checked and audited.
@@ -169,53 +109,6 @@ func _on_chat_command(peer_id: int, command: String, args: PackedStringArray) ->
 
 	server.console.execute(line, ctx)
 
-## `rtv`, `nominate <id>`, `vote <n>`, `extend` from this game's own wire.
-## A token resolved here, not an enum on the wire: what can be voted for is a [GSVoteSource]'s
-## business, so one engine drives games and maps.
-func _on_vote_requested(peer_id: int, token: String) -> void:
-	if maps == null or maps.director == null:
-		return
-
-	var player_id := hbridge.player_for_peer(peer_id)
-
-	# Nobody in the world yet. `player_for_peer` answers 0 for every such peer, so they
-	# would all rock, nominate and vote as the one voter "0" — each undoing the last.
-	if player_id <= 0:
-		return
-
-	var voter := StringName(str(player_id))
-	var parts := token.strip_edges().split(" ", false)
-
-	if parts.is_empty():
-		return
-
-	var result: GSResult = null
-
-	match parts[0].to_lower():
-		"rtv":
-			result = maps.director.rock_the_vote(voter)
-		"nominate":
-			if parts.size() > 1:
-				result = maps.director.nominate(voter, StringName(parts[1]))
-		"vote":
-			if parts.size() > 1:
-				result = maps.director.cast_one(voter, StringName(parts[1]))
-		"extend":
-			# An admin's, not a player's, as in game-playlot: extending without a vote
-			# is what the ballot's own "extend" option exists to make a decision of the
-			# players. This line let anybody on the wire do it, as often as it allowed.
-			if not _voter_is_admin(voter):
-				result = GSResult.fail(
-					GSError.CODE_FORBIDDEN, "Only an admin can extend without a vote."
-				)
-			else:
-				result = maps.director.extend()
-
-	if result != null and not result.ok and hservices != null:
-		hservices.chat.notice(
-			peer_id, result.error.message, HungryServices.CHANNEL_ALL
-		)
-
 func _voter_is_admin(voter: StringName) -> bool:
 	var player_id := String(voter).to_int()
 	var peer_id := hbridge.peer_for_player(player_id)
@@ -224,10 +117,6 @@ func _voter_is_admin(voter: StringName) -> bool:
 	# or admin chat satisfies, and this gates extending the map, an instant rtv and the
 	# nomination bypasses. The console's own extend asks for CHANGEMAP; the wire must too.
 	return session != null and session.has_permission(GSAdminFlags.CHANGEMAP)
-
-func _on_vote_announced(line: String) -> void:
-	if hservices != null and hservices.chat != null:
-		hservices.chat.announce(line, HungryServices.CHANNEL_ALL)
 
 ## The vote picked something. gs-server changes the game; nothing here does.
 func _on_change_due(game_id: StringName) -> void:
@@ -238,36 +127,6 @@ func _on_change_due(game_id: StringName) -> void:
 		return
 
 	server.games.change_game(game_id, "vote")
-
-
-## A hunter ate somebody's piece. Counted, so the secret achievement can be earned.
-func _on_piece_hunted(player_id: int, _mass: float) -> void:
-	var key := _stat_key(player_id)
-
-	if key != &"":
-		stats.record(key, &"hunted", 1.0)
-
-func _on_hazard_placed(place_id: int, def: GSPropDef, at: Vector2) -> void:
-	hbridge.broadcast_hazard(place_id, HungryHazards.index_of(def.id), at, true)
-
-func _on_hazard_cleared(place_id: int) -> void:
-	hbridge.broadcast_hazard(place_id, 0, Vector2.ZERO, false)
-
-## A spike. What "burst" means is the world's; this is where it is asked for.
-func _on_hazard_struck(player_id: int, _piece_id: int, effect: StringName) -> void:
-	if effect == &"burst":
-		world.burst(world.monster_for(player_id), 0)
-
-func _on_earned(player_key: String, id: StringName, title: String, points: int) -> void:
-	# The player id the key belongs to, so a client can colour the line. Linear over at
-	# most a few dozen players, a few times a session.
-	for player_id in _stat_keys.keys():
-		if str(_stat_keys[player_id]) != player_key:
-			continue
-
-		hbridge.broadcast_progress(int(player_id), id, title, points)
-		_file_app_points(int(player_id))
-		return
 
 
 ## One app-points event (`hg_achievement`) on the site; off until the operator configures app points.

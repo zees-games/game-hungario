@@ -399,64 +399,6 @@ func _report_round_points(_number: int, _winner: int, outcome: int) -> void:
 			var _r := report_points(session, "round_played", 1, {"humans": roster.joined.size()})
 
 
-## The tracker's key for a world player id, or empty for a bot or a keyless guest.
-func _stat_key(player_id: int) -> StringName:
-	return StringName(str(_stat_keys.get(player_id, "")))
-
-func _note_mass(player_id: int) -> void:
-	var key := _stat_key(player_id)
-	if key == &"":
-		return
-	var monster := world.monster_for(player_id)
-	if monster != null:
-		stats.record(key, &"top_mass", monster.mass())
-
-func _on_stat_food(player_id: int, _grid_id: int, mass: float) -> void:
-	var key := _stat_key(player_id)
-	if key == &"":
-		return
-	stats.record(key, &"food")
-	stats.record(key, &"mass_eaten", mass)
-	_note_mass(player_id)
-	_publish_rank(key)
-
-func _on_stat_fruit(player_id: int, _grid_id: int, _kind: HungryContent.Fruit) -> void:
-	var key := _stat_key(player_id)
-	if key != &"":
-		stats.record(key, &"fruit")
-		_publish_rank(key)
-
-func _on_stat_item(player_id: int, _grid_id: int, _item: StringName) -> void:
-	var key := _stat_key(player_id)
-	if key != &"":
-		stats.record(key, &"items")
-
-func _on_stat_piece(eater_id: int, _victim: int, mass: float) -> void:
-	var key := _stat_key(eater_id)
-	if key == &"":
-		return
-	stats.record(key, &"pieces_eaten")
-	stats.record(key, &"mass_eaten", mass)
-	_note_mass(eater_id)
-	_publish_rank(key)
-
-func _on_stat_death(player_id: int, killer_id: int) -> void:
-	var victim := _stat_key(player_id)
-	if victim != &"":
-		stats.record(victim, &"deaths")
-		_publish_rank(victim)
-	var killer := _stat_key(killer_id)
-	if killer != &"" and killer_id != player_id:
-		stats.record(killer, &"kills")
-		_publish_rank(killer)
-		var _filed := _kill_feed.report_kill(killer_id, player_id)
-
-func _on_stat_burst(_player_id: int, by_player: int, _pieces: int) -> void:
-	var key := _stat_key(by_player)
-	if key != &"":
-		stats.record(key, &"bursts")
-		_publish_rank(key)
-
 ## Republishes a player's rank_score from the stored lifetime baseline plus this session.
 func _publish_rank(key: StringName) -> void:
 	if rank != null and stats.has_player(key):

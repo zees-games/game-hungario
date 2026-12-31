@@ -660,90 +660,6 @@ func _fetch_cosmetics(manifest_url: String) -> void:
 		})
 
 
-func _on_cue(kind: int, data: Dictionary) -> void:
-	if hud != null:
-		hud.note(kind, data)
-
-	# Every death on screen goes down the way the server picked, heard or not.
-	if kind == HungryEvents.Kind.DIED and renderer != null and renderer.falls != null:
-		var _fell := renderer.falls.fall(int(data.get("first", 0)), data.get("death"))
-
-	if sound == null:
-		return
-
-	# Only what happened to somebody. A cue is the authority telling every client, so
-	# playing all of them would mean hearing every death on the map — which at sixteen
-	# players is a wall of noise that says nothing about your own game.
-	var me := _local_player()
-
-	if presentation == null:
-		return
-
-	match kind:
-		HungryEvents.Kind.DIED:
-			if int(data.get("first", 0)) == me:
-				presentation.on_died()
-				_watching = int(data.get("second", 0))
-			elif int(data.get("second", 0)) == me:
-				presentation.on_devour()
-
-		HungryEvents.Kind.BURST:
-			var first := int(data.get("first", 0))
-			if first == me or int(data.get("second", 0)) == me:
-				var burst_monster := world.monster_for(first) if world != null else null
-				presentation.on_burst(
-					burst_monster.centre() if burst_monster != null else Vector2.ZERO,
-					first == me
-				)
-
-		HungryEvents.Kind.THROW:
-			# Your own throw, as offline hears it through `_on_projectile_thrown`: the cue goes to every client and the sound is flat, so a netted player would hear any throw as their own.
-			var shot: Variant = data.get("shot")
-			if shot is HungryProjectile and (shot as HungryProjectile).thrower_id == me:
-				presentation.on_throw()
-
-
-## Turns "I got bigger" into a noise.
-func _on_projectile_thrown(shot: HungryProjectile) -> void:
-	if presentation != null and shot.thrower_id == _local_player():
-		presentation.on_throw()
-
-
-func _on_player_died(player_id: int, killer_id: int) -> void:
-	if renderer != null and renderer.falls != null:
-		var monster := world.monster_for(player_id)
-		var _fell := renderer.falls.fall(player_id, monster.death if monster != null else null)
-
-	if sound == null:
-		return
-
-	if player_id == _local_player():
-		presentation.on_died()
-		_watching = killer_id
-	elif killer_id == _local_player():
-		presentation.on_devour()
-
-
-func _on_monster_burst(player_id: int, by_player: int, _count: int) -> void:
-	if presentation == null:
-		return
-	var mine := player_id == _local_player()
-	if not mine and by_player != _local_player():
-		return
-	var monster := world.monster_for(player_id) if world != null else null
-	presentation.on_burst(monster.centre() if monster != null else Vector2.ZERO, mine)
-
-
-func _on_beacon_pulsed(_player_id: int, at: Vector2) -> void:
-	if presentation != null:
-		var _handle := presentation.on_beacon(at)
-
-
-func _on_roster_changed(player_id: int) -> void:
-	if renderer != null and world != null and world.monster_for(player_id) == null:
-		renderer.forget(player_id)
-
-
 ## Pushes the player's settings at everything that reads one.
 func _apply_settings() -> void:
 	if settings == null:
@@ -776,93 +692,12 @@ func _on_loadout_chosen(loadout: GSLoadout) -> void:
 		)
 
 
-## A routed line off this game's own wire. Filed by [GSChatClient], which drops a
-## duplicate and reports a gap.
-func _on_chat_wire(wire: Dictionary) -> void:
-	if chat != null:
-		chat.receive(wire)
-
-
-## A line [GSChatClient] accepted: in sequence, not a duplicate, on a known channel.
-func _on_chat_message(message: GSChatMessage, channel_id: StringName) -> void:
-	if hud == null:
-		return
-
-	var chan := chat.channel(channel_id)
-	var prefix := "%s " % chan.prefix if chan != null and chan.prefix != "" else ""
-
-	# [b]The channel decides how a line is drawn, and the channel is a document.[/b] Its
-	# prefix and colour come off the [GSChatChannel] both ends share, so adding a channel
-	# is adding a definition rather than a branch somebody has to remember to extend.
-	var window := _chat_window()
-
-	# A join or leave notice is a name and no text (gs-chat's `_presence`): drawn by its
-	# text it was an empty line in the box, and by name and text a bare "Guest 435:".
-	# `describe()` words it ("Guest 435 joined"); every other kind is drawn by its text.
-	var text := message.describe() \
-		if message.kind in [GSChatMessage.Kind.JOIN, GSChatMessage.Kind.LEAVE] \
-		else message.text
-
-	if message.is_from_server() or message.sender_name == "":
-		if window != null:
-			window.add_text("%s%s" % [prefix, text], Color(0.80, 0.82, 0.86))
-		else:
-			hud.say(
-				"%s%s" % [prefix, text],
-				chan.colour if chan != null else Color(0.62, 0.78, 1.0)
-			)
-
-		return
-
-	if window != null:
-		window.add_said(
-			"%s%s" % [prefix, message.sender_name],
-			message.text,
-			chan.colour if chan != null else Color(0.62, 0.78, 1.0)
-		)
-	else:
-		hud.chat({
-			"name": "%s%s" % [prefix, message.sender_name],
-			"text": message.text,
-		})
-
-
 ## One handler for the sampler: the platform says when the cover, a menu, the console or the chat
 ## line has the keyboard. Split, throw, boost and eject are keys, and "gg boost" would eject
 ## the player's mass.
 func _suspend_input(blocked: bool) -> void:
 	if sampler != null:
 		sampler.suspended = blocked
-
-
-## The mode vote's cue and countdown. The ballot itself arrives as chat in the feed; this
-## is what chat cannot carry.
-func _on_vote_cue(info: Dictionary) -> void:
-	var seconds_left := int(info.get("seconds_left", 0))
-
-	if seconds_left > 0 and hud != null:
-		hud.vote_countdown(seconds_left, bool(info.get("runoff", false)))
-
-	if presentation != null:
-		presentation.on_vote_cue(StringName(str(info.get("cue", ""))))
-
-
-## Somebody earned something. Everybody is told, because an achievement nobody sees is a
-## number in a file.
-func _on_progress(state: Dictionary) -> void:
-	if hud == null:
-		return
-
-	var mine: bool = bridge != null and int(state["player_id"]) == bridge.local_player_id
-
-	hud.say(
-		"%s %s (%d)" % [
-			"You earned" if mine else "Somebody earned",
-			str(state["title"]),
-			int(state["value"]),
-		],
-		Color(1.0, 0.85, 0.40) if mine else Color(0.78, 0.72, 0.58)
-	)
 
 
 func describe() -> Dictionary:

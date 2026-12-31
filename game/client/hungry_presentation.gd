@@ -1,4 +1,4 @@
-extends Node
+extends GSSimHungryPresentation
 
 const HungryAmbience := preload("../hungry_ambience.gd")
 const HungryConfig := preload("../hungry_config.gd")
@@ -522,67 +522,11 @@ func on_fruit_eaten(at: Vector2) -> void:
 	fx.spawn_2d(&"eat_pop", at)
 
 
-## Eating somebody. Flat, because it is your own event and not a place in the world.
-func on_devour() -> void:
-	audio.play(&"devour")
-
-
-func on_burst(at: Vector2, mine: bool) -> void:
-	audio.play_at_2d(&"burst", at)
-	fx.spawn_2d(&"burst", at)
-	if mine:
-		# Only your own. Somebody bursting across the arena is a picture; shaking the
-		# camera for it in a game where that happens constantly is unplayable.
-		fx.spawn(&"burst_shake", Transform3D.IDENTITY)
-		fx.flash(&"threat")
-
-
-func on_split() -> void:
-	audio.play(&"split")
-
-
-func on_eject() -> void:
-	audio.play(&"eject")
-
-
-func on_pickup() -> void:
-	audio.play(&"pickup")
-
-
-func on_throw() -> void:
-	audio.play(&"throw")
-
-
 ## An eaten monster's fall made a sound ([HungryFall]), at [param at].
 func on_body(id: StringName, at: Vector2, volume: float) -> int:
 	if audio == null:
 		return 0
 	return audio.play_at_2d(id, at, clampf(volume, 0.3, 1.0))
-
-
-func on_died() -> void:
-	audio.play(&"die")
-	fx.flash(&"threat")
-
-
-## A mode-vote cue from the server. Empty is silence, and an id this catalogue does not
-## have is gs-audio's silent refusal: a server with a sound set this client was not built
-## with should cost a noise, not a log line per second.
-func on_vote_cue(id: StringName) -> int:
-	if id == &"" or audio == null:
-		return 0
-
-	return audio.play(id)
-
-
-## A beacon's ripple went out from [param at]. `HungryRenderer.beacon_pulsed`, on every
-## client, for every beaconed monster — the beaconed player's own included, who hears
-## their own. Returns gs-audio's handle, 0 when it was refused or culled.
-func on_beacon(at: Vector2) -> int:
-	if audio == null:
-		return 0
-
-	return audio.play_at_2d(BEACON_SOUND, at)
 
 
 func on_click() -> void:

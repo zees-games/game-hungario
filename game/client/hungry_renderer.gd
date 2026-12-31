@@ -245,18 +245,6 @@ func _on_piece_destroyed(piece: HungryPiece) -> void:
 		falls.note_piece(piece)
 
 
-## Drops the rider of a player who has left.
-func forget(player_id: int) -> void:
-	_beacons.erase(player_id)
-
-	var rider: HungryRider = _riders.get(player_id)
-
-	if rider != null and is_instance_valid(rider):
-		rider.queue_free()
-
-	_riders.erase(player_id)
-
-
 func describe() -> Dictionary:
 	return {
 		"riders": _riders.size(),
