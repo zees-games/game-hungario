@@ -48,7 +48,7 @@ const CULL_MARGIN := 120.0
 @export var camera: Camera2D = null
 
 ## The clock this machine's own monster is predicted on (gs-net's `GSNetClock`), for its
-## render alpha; null offline. See [method HungryPiece.frame_alpha].
+## render alpha; null offline.
 var render_clock: Object = null
 
 ## Whether every monster is simulated on this machine (offline: the bots too), so every one

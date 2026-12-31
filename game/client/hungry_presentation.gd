@@ -114,7 +114,6 @@ func apply_all() -> void:
 	menu_settings.apply_all()
 
 
-
 ## A platform of this presentation's own, for a caller that has none: a suite, or a shot. No
 ## cover and no pointer capture, because there is no game behind it.
 func _make_platform() -> GSResult:
@@ -158,7 +157,6 @@ func _on_setting_changed(key: StringName, value: Variant, _why: StringName) -> v
 	# `LEFT_TO_THE_GAME`).
 	if key == &"chat_window":
 		_apply_chat_visibility()
-
 
 
 ## What hungario makes a noise about, with the limits it never had.
@@ -333,7 +331,6 @@ func use_sound(p_sound: HungrySound) -> void:
 		(audio.sink as HungrySoundSink).sound = p_sound
 
 
-
 static func fx_catalogue() -> GSFxCatalogue:
 	var c := GSFxCatalogue.new()
 
@@ -396,8 +393,6 @@ func _build_fx() -> GSResult:
 			"paths": ", ".join(missing),
 		})
 	return GSResult.success(null)
-
-
 
 
 ## The box a player types in, and the three settings that decide it.
@@ -489,13 +484,6 @@ func _local_commands() -> GSConsoleLocal:
 	return local
 
 
-
-func present(delta: float, listener: Vector2) -> void:
-	audio.listener_position = Vector3(listener.x, 0.0, listener.y)
-	fx.viewer_position = Vector3(listener.x, 0.0, listener.y)
-	fx.advance(delta)
-
-
 ## Whether something on screen owns the keyboard right now.
 func swallows_input() -> bool:
 	if console != null and console.is_open():
@@ -508,7 +496,6 @@ func swallows_input() -> bool:
 
 func camera_shake() -> Vector2:
 	return fx.shake.offset_2d()
-
 
 
 func on_food_eaten(at: Vector2, tier: int) -> void:

@@ -136,10 +136,6 @@ static func colour_of(def: GSPropDef) -> Color:
 	return Color.from_string(String(def.meta.get("colour", "808080")), Color(0.5, 0.5, 0.55))
 
 
-static func effect_of(def: GSPropDef) -> StringName:
-	return StringName(String(def.meta.get("effect", "block"))) if def != null else &"block"
-
-
 ## The catalogue's ids, sorted as [String] so an index can travel instead of a name.
 static func wire_ids() -> PackedStringArray:
 	var out := PackedStringArray()
@@ -153,11 +149,6 @@ static func wire_ids() -> PackedStringArray:
 
 static func index_of(id: StringName) -> int:
 	return wire_ids().find(String(id))
-
-
-static func id_at(index: int) -> StringName:
-	var ids := wire_ids()
-	return StringName(ids[index]) if index >= 0 and index < ids.size() else &""
 
 
 # --- Lifecycle -------------------------------------------------------------
@@ -314,19 +305,6 @@ func _on_pieces_asked(monsters: Array[HungryMonster]) -> void:
 ## and gs-sim's pass is not run.
 func _resolve_piece(_monster: HungryMonster, _piece: HungryPiece) -> void:
 	pass
-
-
-## Everything the authority holds, as `[place_id, kind_index, at]` rows.
-func wire_rows() -> Array:
-	var out: Array = []
-
-	for place_id in _placements.keys():
-		var placement: Dictionary = _placements[place_id]
-		out.append([
-			int(place_id), index_of((placement["def"] as GSPropDef).id), placement["at"],
-		])
-
-	return out
 
 
 func describe_lines() -> PackedStringArray:

@@ -1,4 +1,4 @@
-extends Node
+extends GSSimHungryMaps
 
 const HungryModule := preload("hungry_module.gd")
 const HungryEvents := preload("net/hungry_events.gd")
@@ -98,7 +98,6 @@ class ModeSource extends GSVoteGameSource:
 		return out
 
 
-
 ## The modes, as maps.
 static func map_catalogue() -> GSMapCatalogue:
 	var out := GSMapCatalogue.new()
@@ -189,7 +188,6 @@ static func vote_rules() -> GSVoteRules:
 	rules.cue_runoff_warning = HungryEvents.CUE_VOTE_WARNING
 	rules.cue_countdown = HungryEvents.CUE_VOTE_COUNT
 	return rules
-
 
 
 func setup(p_games: Object) -> GSResult:
@@ -291,31 +289,6 @@ func note_playing(game_id: StringName) -> void:
 		director.begin(game_id)
 
 	_bind_match()
-
-
-func advance(delta: float) -> void:
-	if director != null:
-		director.advance(delta)
-		_report_score()
-
-	if feed != null:
-		feed.poll()
-
-
-## The leading score, once a tick and only when it moved.
-func _report_score() -> void:
-	if not score_fn.is_valid():
-		return
-
-	var top := int(score_fn.call())
-
-	# Against the clock's own memory rather than a copy here: the clock zeroes it on every
-	# restart — a new map, an extend, a ballot that kept the map — and a cached copy would
-	# then hold back a score that had not moved but that the clock had forgotten.
-	if top == director.clock.top_score:
-		return
-
-	director.note_score(top)
 
 
 ## Follows the match a round ends in. Rebound on every mode change, because a new mode is

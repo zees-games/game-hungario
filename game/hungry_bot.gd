@@ -61,25 +61,6 @@ static var _base := PackedFloat64Array([
 	GS2DCommand.BUTTON_SPLIT, GS2DCommand.BUTTON_ACTION])
 
 
-## Writes what every bot wants this tick into [param commands], id -> the [GS2DCommand] the caller keeps for that bot
-## (empty for one with no living monster). One call for all of them, and the same objects every tick.
-# native-twin: GSSimHungerBot.drive
-static func drive(world: HungryWorld, commands: Dictionary[int, GS2DCommand], tick: int) -> void:
-	var grid := world.arena.grid as HungryGrid if world != null else null
-
-	if commands.is_empty() or grid == null or grid.native() == null or _batch == null:
-		return
-
-	var rules := world.tunables.mass_rules
-	var asks := GSNativeHooks.overridden(rules, GS2DMassRules, SPLIT_HOOKS, "hunger_bot")
-
-	_batch.drive(
-		grid.native(), world._monsters, world._pieces, commands, world.arena.bounds, tick, _batch.rules(rules, GSBotSettings.of(world).profile, _medium, _base, asks))
-
-	if asks:
-		_on_split_asked(world, commands)
-
-
 static func _on_split_asked(world: HungryWorld, commands: Dictionary[int, GS2DCommand]) -> void:
 	for id: int in commands:
 		var monster := world.monster_for(id)

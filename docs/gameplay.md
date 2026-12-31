@@ -6,7 +6,7 @@
 
 `HungryMonster` owns an array of `HungryPiece`. Almost every question about a player is a property of the set: mass is the sum, position is the **mass-weighted** centroid, the camera frames the spread, the rider sits on the biggest piece, and you are dead when the last one is eaten.
 
-**Every piece steers toward the cursor's *point*, not along one shared direction.** `GS2DCommand` carries `aim` (a unit vector) and `reach` (a distance) because a screen position means nothing on a server. A world position is recoverable: the sampler measures the pointer from the centroid, so the server adds the same offset to the same centroid (`HungryWorld.pointer_of`) and every piece computes its own direction to that point.
+**Every piece steers toward the cursor's *point*, not along one shared direction.** `GS2DCommand` carries `aim` (a unit vector) and `reach` (a distance) because a screen position means nothing on a server. A world position is recoverable: the sampler measures the pointer from the centroid, so the server adds the same offset to the same centroid and every piece computes its own direction to that point.
 
 Steering every piece along one direction makes a split monster a rigid formation: the pieces move in parallel for ever, never come back within merging distance, and merging is unreachable. Nothing errors. Releasing the mouse puts the pointer at your own centroid, so your pieces gather; that is the same rule, not a special case.
 

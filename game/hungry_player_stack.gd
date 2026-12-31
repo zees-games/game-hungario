@@ -71,7 +71,6 @@ func _exit_tree() -> void:
 		GSRegistry.unregister_instance(SERVICE, self)
 
 
-
 ## Builds the physics node, and applies the engine half of it only where that is wanted.
 func _build_physics() -> GSResult:
 	physics = GSPhysicsWorld.new()
@@ -267,7 +266,6 @@ func use_spawn_overrides(set: GSProfileSet) -> void:
 		refresh_spawns()
 
 
-
 ## Adds somebody to every record. Call from `HungryWorld.add_player`.
 func add_player(id: int, display_name: String) -> void:
 	if not roster.authoritative:
@@ -317,18 +315,6 @@ func _on_player_died(id: int, _killer: int) -> void:
 	var _dead := roster.set_alive(str(id), false)
 
 
-## One tick of what this node runs on its own.
-func tick(current_tick: int) -> void:
-	if not roster.authoritative:
-		return
-
-	var _dropped := roster.advance(current_tick)
-
-	if spawns.protection != null:
-		spawns.protection.advance(current_tick)
-
-
-
 ## Opens the protection window to the match's own number.
 func refresh_spawn_rules() -> void:
 	if spawns == null or world == null or world.match_node == null:
@@ -365,7 +351,6 @@ func character() -> GSPlayerCharDef:
 	return characters.fallback_for() if characters != null else null
 
 
-
 ## The gs-spectate team number for [param key], derived from the side they are on.
 func team_index_of(key: String) -> int:
 	if teams == null:
@@ -377,7 +362,6 @@ func team_index_of(key: String) -> int:
 		return 0
 
 	return teams.teams.playing_ids().find(side) + 1
-
 
 
 ## Puts [param node] on the layout's [param layer_id] layer, with that layer's mask.
@@ -434,7 +418,6 @@ func describe() -> Dictionary:
 		"spawn_sites": spawns.sites().size(),
 		"traits": classes.catalogue.ids().size(),
 	}
-
 
 
 func _alive_of_key(key: String) -> bool:

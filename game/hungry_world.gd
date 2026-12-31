@@ -433,36 +433,9 @@ func wedged_depth(piece: HungryPiece, mass: float = -1.0) -> float:
 		piece.radius() if mass < 0.0 else tunables.mass_rules.radius_for(mass))
 
 
-## Where the player is pointing, in world units.
-static func pointer_of(monster: HungryMonster, command: GS2DCommand) -> Vector2:
-	if monster == null or command == null:
-		return Vector2.ZERO
-
-	return monster.centre() + command.aim * command.reach
-
-
-## Whether [param player_id] may be eaten, burst, hit or hunted now. False only while their
-## client is behind its loading cover; a bot or a world with no [member loading_fn] is always
-## harmable, so a suite that never connects a client is unchanged.
-func can_be_harmed(player_id: int) -> bool:
-	if not loading_fn.is_valid():
-		return true
-	return not bool(loading_fn.call(player_id))
-
-
 ## Eaten by something at least this many times your mass: swallowed whole, which is this
 ## game's headshot (gs-player-char's `needs_headshot`: the headshot launch).
 const SWALLOWED_WHOLE := 4.0
-
-## The mass ratio a [code]death_power[/code] of 0 and of 1 stand for. A power launch needs 0.5,
-## so it takes a monster ten times your size.
-const POWER_FROM_RATIO := 2.0
-const POWER_FULL_RATIO := 18.0
-
-
-## How powerful an eat was, 0 to 1, from the eater's mass over the victim's.
-static func power_of(ratio: float) -> float:
-	return clampf((ratio - POWER_FROM_RATIO) / (POWER_FULL_RATIO - POWER_FROM_RATIO), 0.0, 1.0)
 
 
 ## The fall an eaten monster gets: gs-player-char's reaction rule over `sv_ragdoll_reactions`, seeded from the player and tick so every client draws the same one.

@@ -25,6 +25,9 @@ const CHANNEL := "hungry.spectate"
 
 var world: HungryWorld = null
 
+## Answers the manager about this world's players, in gs-sim. Held here: a [Callable] keeps nothing alive.
+var _answers: RefCounted = null
+
 ## Adds this host under [param p_world] and binds it; false (logged, and freed) when it cannot bind.
 func attach_to(p_world: HungryWorld) -> bool:
 	name = "Spectate"
@@ -55,6 +58,7 @@ func bind(p_world: HungryWorld) -> GSResult:
 	var res := setup()
 	if not res.ok:
 		return res.wrap("hungario spectate")
+	_answers = GSSimHungrySpectate.answer_for(self, world)
 
 	if not world.player_died.is_connected(_on_died):
 		world.player_died.connect(_on_died)
@@ -78,41 +82,8 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 	return r
 
 
-func _participants() -> PackedStringArray:
-	var out := PackedStringArray()
-	var ids: Array = world.player_ids()
-	ids.sort()
-	for id: Variant in ids:
-		out.append(str(id))
-	return out
-
-
-## The side they are actually on: gs-spectate reads 0 as "no team", and the stack is built
-## before anything can spectate.
-func _team_of(key: String) -> int:
-	return world.player_stack.team_index_of(key) if world.player_stack != null else 0
-
-
-func _is_alive(key: String) -> bool:
-	var monster := world.monster_for(key.to_int())
-	return monster != null and monster.alive
-
-
-## The centroid rather than a piece: after a burst the pieces are most of a screen apart.
-func _pose_of(key: String) -> Transform3D:
-	var monster := world.monster_for(key.to_int())
-	if monster == null or not monster.alive:
-		return Transform3D.IDENTITY
-	var at := monster.centre()
-	return Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
-
-
 func _current_tick() -> int:
 	return world.current_tick()
-
-
-func tick(_delta: float) -> void:
-	advance_live()
 
 
 ## Where a viewer's camera should be, in world units. Null when they are not watching.

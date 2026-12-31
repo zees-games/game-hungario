@@ -458,17 +458,7 @@ func _build_maps() -> GSResult:
 	# mode change replaces the world and the match with it.
 	maps.match_fn = func() -> GSMatch:
 		return world.match_node if world != null else null
-	maps.score_fn = func() -> int:
-		var best := 0.0
-
-		if world != null:
-			for id in world.player_ids():
-				var monster := world.monster_for(id)
-
-				if monster != null:
-					best = maxf(best, monster.mass())
-
-		return int(best)
+	maps.score_fn = maps.leading_score.bind(self)
 
 	var commanded := maps.install_commands(self)
 	GSLog.result(CHANNEL, "the vote's commands", commanded)

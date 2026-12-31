@@ -1,7 +1,6 @@
 extends GSSimHungryProjectile
 
 const HungryContent := preload("hungry_content.gd")
-const HungryProjectile := preload("hungry_projectile.gd")
 
 ## A thrown item in flight.
 ##
@@ -32,29 +31,6 @@ var spawn_tick: int = 0
 
 ## Set on the authority when it lands, so the same projectile is not resolved twice.
 var resolved: bool = false
-
-
-static func make(
-	p_id: int,
-	p_thrower: int,
-	p_item: StringName,
-	p_origin: Vector2,
-	p_direction: Vector2,
-	tick: int
-) -> HungryProjectile:
-	var shot := HungryProjectile.new()
-	shot.id = p_id
-	shot.thrower_id = p_thrower
-	shot.item = p_item
-	shot.origin = p_origin
-	# A zero direction is a projectile that sits on the thrower for ever. It cannot
-	# arrive here — GS2DCommand.sanitise normalises or zeroes the aim, and the throw is
-	# refused on a zero aim — but the fallback costs nothing and the failure would be
-	# very confusing.
-	shot.direction = p_direction.normalized() if p_direction.length_squared() > 0.000001 \
-		else Vector2.RIGHT
-	shot.spawn_tick = tick
-	return shot
 
 
 func describe() -> Dictionary:

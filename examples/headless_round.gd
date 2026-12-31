@@ -432,8 +432,8 @@ func _check_devour_death_picks(world: HungryWorld, small: HungryMonster) -> void
 	# Launches are off unless sv_ragdoll_exaggerate is on (gs-player-char's default).
 	world.ragdoll_rules.exaggerate = true
 	world.ragdoll_rules.reaction_weights = "limp=0,face_plant=0,crumple=0,headshot_launch=0"
-	var thrown := world.decide_death(5, false, HungryWorld.power_of(12.0), 30.0, Vector2.RIGHT)
-	var nudged := world.decide_death(5, false, HungryWorld.power_of(3.0), 30.0, Vector2.RIGHT)
+	var thrown := world.decide_death(5, false, 0.625, 30.0, Vector2.RIGHT)
+	var nudged := world.decide_death(5, false, 0.0625, 30.0, Vector2.RIGHT)
 	_check(
 		thrown.reaction == GSPlayerDeathReactions.POWER_LAUNCH
 			and nudged.reaction == GSPlayerDeathReactions.LIMP,

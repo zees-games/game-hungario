@@ -160,7 +160,6 @@ static func trait_food(id: StringName) -> float:
 	return TRAIT_FOOD[trait_index(id)]
 
 
-
 ## Ticks between two voluntary splits.
 const SPLIT_COOLDOWN_TICKS := 21
 
@@ -340,33 +339,6 @@ static func loadout_schema() -> GSLoadoutSchema:
 ## The store key for a player.
 static func loadout_key(player_id: int) -> String:
 	return "hungry-%08d" % player_id
-
-
-## Which tier a food slot is, from its variant. Deterministic; never sent.
-static func food_tier(variant: float) -> int:
-	for tier in range(FOOD_TIER_CUTOFF.size()):
-		if variant < FOOD_TIER_CUTOFF[tier]:
-			return tier
-
-	return FOOD_TIER_CUTOFF.size() - 1
-
-
-static func food_mass(variant: float) -> float:
-	return FOOD_TIER_MASS[food_tier(variant)]
-
-
-static func food_radius(variant: float) -> float:
-	return FOOD_TIER_RADIUS[food_tier(variant)]
-
-
-## Which fruit a fruit slot is, from its variant.
-static func fruit_kind(variant: float) -> Fruit:
-	return (int(variant * float(FRUIT_NAMES.size())) % FRUIT_NAMES.size()) as Fruit
-
-
-## Which throwable an item slot holds, from its variant.
-static func item_id(variant: float) -> StringName:
-	return ITEM_IDS[int(variant * float(ITEM_IDS.size())) % ITEM_IDS.size()]
 
 
 static func item_index(id: StringName) -> int:

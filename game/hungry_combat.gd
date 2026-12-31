@@ -1,4 +1,4 @@
-extends Node
+extends GSSimHungryCombat
 
 const HungryContent := preload("hungry_content.gd")
 const HungryTuning := preload("hungry_tuning.gd")
@@ -27,8 +27,8 @@ const HungryTuning := preload("hungry_tuning.gd")
 ##
 ## [b]The amount becomes a piece count, and that is the whole bridge.[/b] gs-combat's
 ## output is a number of hit points and this game has none; what it has is "how far this
-## scatters you". `pieces_for` is the one function that maps the first onto the second, and
-## it is here rather than in [HungryWorld] because it is a combat decision rather than a
+## scatters you". `pieces_for` (in gs-sim) is the one function that maps the first onto the
+## second, and it is here rather than in [HungryWorld] because it is a combat decision rather than a
 ## simulation one.
 
 const CHANNEL := "hungry.combat"
@@ -116,73 +116,6 @@ func setup() -> GSResult:
 	resolver.hit_groups = null
 
 	return GSResult.success(null)
-
-
-## What a throwable does to somebody, or a refusal.
-##
-## [b]Returns the [GSDamage] rather than acting.[/b] What "scattered" means is the
-## world's, exactly as gs-timer never moves a player — and the same object carries why it
-## was scaled, which is what makes a console able to explain a hit that did less than a
-## player expected.
-func resolve_throw(
-	thrower_id: int, victim_id: int, item: StringName, distance: float
-) -> GSDamage:
-	var type: GSDamageType = _types.get(item)
-
-	if type == null:
-		return null
-
-	var damage := GSDamage.make(thrower_id, victim_id, HungryTuning.settings().pepper_damage, type)
-	damage.distance = distance
-	damage.context["item"] = String(item)
-
-	return resolver.resolve(damage)
-
-
-## How many pieces a resolved amount scatters somebody into.
-##
-## [b]The one place hit points become a piece count.[/b] Linear between the refusal floor
-## and the maximum, so a hit at the edge of usefulness still does something and a point
-## blank one does the full amount — and it is clamped to at least two, because "burst into
-## one piece" is not a burst and the world would refuse it anyway.
-func pieces_for(damage: GSDamage) -> int:
-	if damage == null or damage.refused:
-		return 0
-
-	var span := maxf(rules.maximum - rules.minimum, 0.001)
-	var share := clampf((damage.amount - rules.minimum) / span, 0.0, 1.0)
-
-	return maxi(2, int(round(2.0 + share * float(HungryContent.PEPPER_PIECES - 2))))
-
-
-## The gate [HungryWorld] consults before a throwable does anything.
-##
-## Returns `{"allowed": bool, "pieces": int}`. A dictionary rather than two callables,
-## because the two answers come out of one resolve and asking twice would resolve twice —
-## which with a `scale_by` trace on the damage is not merely wasteful, it is two different
-## objects with two different histories.
-func gate(
-	thrower_id: int, victim_id: int, item: StringName, distance: float
-) -> Dictionary:
-	var damage := resolve_throw(thrower_id, victim_id, item, distance)
-
-	if damage == null:
-		# An item this layer has no type for — the lure — is not combat and passes
-		# through untouched. Refusing it here would silently disable a throwable by
-		# installing an addon.
-		return {"allowed": true, "pieces": 0}
-
-	var pieces := pieces_for(damage)
-	# DEBUG: a decision, and the one a player asks about — "it hit and did nothing". The
-	# console can explain a single hit from `describe`; this is the record of all of them.
-	GSLog.debug(CHANNEL, "a throw was refused" if damage.refused else "a throw landed", {
-		"thrower": thrower_id, "victim": victim_id, "item": String(item),
-		"distance": snappedf(distance, 0.1), "amount": snappedf(damage.amount, 0.01),
-		"pieces": pieces,
-	})
-	landed.emit(damage, pieces)
-
-	return {"allowed": not damage.refused, "pieces": pieces}
 
 
 func describe_lines() -> PackedStringArray:

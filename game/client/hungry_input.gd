@@ -17,7 +17,7 @@ const HungryTouch := preload("hungry_touch.gd")
 ## is measured from the [b]centroid[/b], not from a node. There is no single node to
 ## measure from — a burst monster is up to sixteen of them — and the server reconstructs
 ## the pointer by adding the same offset to the same centroid, so the two have to agree
-## about what it was measured from. See [method HungryWorld.pointer_of].
+## about what it was measured from.
 ##
 ## [b]Speed comes from how far the cursor is.[/b] Close is slow, far is full speed, and
 ## the dead zone is what makes it possible to stop. That relationship is

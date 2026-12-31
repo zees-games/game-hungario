@@ -61,15 +61,6 @@ var drawn_from: Vector2 = Vector2(NAN, NAN)
 var drawn_two_back: Vector2 = Vector2(NAN, NAN)
 
 
-## How far through its tick a frame drawn now is: [param clock]'s `render_alpha()` (gs-net's
-## `GSNetClock`, asked by name so a shell older than it draws at the engine's fraction), else
-## the engine's physics fraction, which is exact offline where every physics frame is a tick.
-static func frame_alpha(clock: Object) -> float:
-	if clock != null and is_instance_valid(clock) and clock.has_method(&"render_alpha"):
-		return float(clock.call(&"render_alpha"))
-	return clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
-
-
 func describe() -> Dictionary:
 	return {
 		"id": id,
