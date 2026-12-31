@@ -35,22 +35,6 @@ var net_frozen: int = 0
 var last_state_tick: int = -1
 
 
-func _register_net_vars() -> void:
-	for spec in GSMatchNetSync.specs():
-		var declaration := replicate(spec["property"], GSNetVar.Type[spec["type"]])
-
-		if int(spec["bits"]) > 0:
-			declaration.bits(int(spec["bits"]))
-
-		# Server-driven: only pull() on the authority writes the match, never a prediction.
-		declaration.server_driven()
-
-	# Above a piece: a client that missed the round ending draws a live HUD over a world
-	# that has already reset, and every other number on the screen is then wrong.
-	for declaration in net_vars:
-		declaration.with_priority(8.0)
-
-
 func describe() -> Dictionary:
 	return {
 		"state": state_name(),

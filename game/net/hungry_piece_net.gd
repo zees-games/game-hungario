@@ -2,6 +2,7 @@ extends GSNetBehaviour
 
 const HungryNetBridge := preload("hungry_net_bridge.gd")
 const HungryMonster := preload("../hungry_monster.gd")
+const _planar := GS2DNetSync
 const HungryContent := preload("../hungry_content.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 
@@ -71,68 +72,6 @@ static func _make_seat() -> RefCounted:
 		seat.setup(HungryContent.EFFECT_MASK)
 
 	return seat
-
-
-func _register_net_vars() -> void:
-	use_net_work(_work, "hungry_piece_net.gd")
-	for spec in GS2DNetSync.specs():
-		var property: StringName = spec["property"]
-		var declaration: GSNetVar = null
-
-		if bool(spec["custom"]):
-			# Position and velocity are two components, not three. gs-net's quantised vector types are Vector3, and a 2D game paying for a Z
-			# that is always zero wastes 40% of its position bandwidth, which on a world with a hundred visible pieces is the difference
-			# between fitting in a packet and not.
-			if property == &"net_position":
-				declaration = replicate_custom(
-					property,
-					GS2DNetSync.write_position,
-					GS2DNetSync.read_position
-				)
-			else:
-				declaration = replicate_custom(
-					property,
-					GS2DNetSync.write_velocity,
-					GS2DNetSync.read_velocity
-				)
-		else:
-			declaration = replicate(property, GSNetVar.Type[spec["type"]])
-
-			if int(spec["bits"]) > 0:
-				declaration.bits(int(spec["bits"]))
-
-		if bool(spec["interpolated"]):
-			declaration.interpolated()
-
-	# Position is what everything else is judged against: a stale mass looks like a
-	# slightly wrong number, a stale position looks like a teleport.
-	# Effect bits (spawn protection ending, rush, frost) run on the server's timers; the client
-	# only adopts them (HungryMonster.adopt_flags), so a change is not a misprediction.
-	var flags_var := find_var(&"net_flags")
-
-	if flags_var != null:
-		flags_var.server_driven()
-
-	var position_var := find_var(&"net_position")
-
-	if position_var != null:
-		position_var.with_priority(4.0)
-
-	# [b]Per-piece state rather than an event, and that is what makes both of these
-	# survive what an event does not.[/b] A client that joins after the admin typed
-	# `beacon`, a snapshot lost on the way, a game change: each is a baseline the next
-	# snapshot corrects, where an event sent once is simply missed. Two bits, and nothing
-	# at all on a tick where neither changed.
-	#
-	# On every piece of the monster rather than on one of them, because which piece a
-	# client is told about is interest management's decision and it can be any of them.
-	#
-	# The blind goes to its owner alone. Nobody else's screen changes, and an opponent who
-	# received it would know the moment somebody could not see them coming.
-	# Server-driven: the owner's prediction never changes either, so a change is not a misprediction.
-	replicate(&"net_blind", GSNetVar.Type.BOOL).to_owner_only().server_driven()
-	replicate(&"net_beacon", GSNetVar.Type.BOOL).server_driven()
-
 
 func describe() -> Dictionary:
 	return {
