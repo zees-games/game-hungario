@@ -33,7 +33,9 @@ func _on_seated(session: GSClientSession) -> void:
 	# The welcome is not sent from here: `client_spawn` ends signon but the client builds its scene
 	# after it, so the peer is never ready yet. See [method _on_peer_admitted].
 
-func _on_client_disconnected(session: GSClientSession, _reason: String) -> void:
+@warning_ignore("native_method_override")
+func _on_client_disconnected(session_object: Object, _reason: String) -> void:
+	var session := session_object as GSClientSession
 	if not _joined.has(session.userid):
 		return
 

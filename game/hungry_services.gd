@@ -346,6 +346,7 @@ func remove_peer(peer_id: int) -> void:
 		chat.forget(peer_id)
 
 
+@warning_ignore("native_method_override")
 func _session_for(peer_id: int) -> GSClientSession:
 	return server.session_of(peer_id) if server != null else null
 

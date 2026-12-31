@@ -62,8 +62,8 @@ func bind(p_world: HungryWorld) -> GSResult:
 
 	if not world.player_died.is_connected(_on_died):
 		world.player_died.connect(_on_died)
-	if not world.player_spawned.is_connected(_on_spawned):
-		world.player_spawned.connect(_on_spawned)
+	if not world.player_spawned.is_connected(_on_player_spawned):
+		world.player_spawned.connect(_on_player_spawned)
 
 	return GSResult.success(null)
 
@@ -82,6 +82,7 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 	return r
 
 
+@warning_ignore("native_method_override")
 func _current_tick() -> int:
 	return world.current_tick()
 
@@ -110,7 +111,7 @@ func _on_died(player_id: int, killer_id: int) -> void:
 	})
 
 
-func _on_spawned(player_id: int) -> void:
+func _on_player_spawned(player_id: int) -> void:
 	if is_spectating(str(player_id)):
 		GSLog.debug(CHANNEL, "a respawn ends spectating", {"player": player_id})
 	spawned(str(player_id))

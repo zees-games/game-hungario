@@ -62,7 +62,9 @@ func _init() -> void:
 	evaluation_interval_sec = 0.0
 
 
-func _prepare(all: Array[GSNetIdentity], _context: Dictionary) -> void:  # perf-lint: allow untyped_array gs-net's signature
+@warning_ignore("native_method_override")
+func _prepare(all_entities: Variant, _context: Dictionary) -> void:
+	var all: Array[GSNetIdentity] = all_entities  # perf-lint: allow untyped_array gs-net's signature
 	_native = LayoutNative.ready(self, HungryInterest, RELEVANT_HOOKS)
 	if _native == null:
 		return
@@ -78,7 +80,10 @@ func _prepare(all: Array[GSNetIdentity], _context: Dictionary) -> void:  # perf-
 
 ## The entities in the peer's rectangle, its own and the always-sent, so the rest are never asked about. Null asks
 ## about everybody.
-func _candidates(observer: GSNetIdentity, all: Array[GSNetIdentity], _context: Dictionary) -> Variant:  # perf-lint: allow untyped_array gs-net's signature
+@warning_ignore("native_method_override")
+func _candidates(observer_object: Object, all_entities: Variant, _context: Dictionary) -> Variant:
+	var all: Array[GSNetIdentity] = all_entities  # perf-lint: allow untyped_array gs-net's signature
+	var observer := observer_object as GSNetIdentity
 	if _native == null or observer == null or bridge == null or all.size() != _at.size():
 		return null
 	var rect := view_rect(observer.owner_peer_id)
@@ -90,11 +95,14 @@ func _candidates(observer: GSNetIdentity, all: Array[GSNetIdentity], _context: D
 	return out
 
 
+@warning_ignore("native_method_override")
 func _is_relevant(
-	observer: GSNetIdentity,
-	entity: GSNetIdentity,
+	observer_object: Object,
+	entity_object: Object,
 	_context: Dictionary
 ) -> bool:
+	var observer := observer_object as GSNetIdentity
+	var entity := entity_object as GSNetIdentity
 	if observer == null or bridge == null:
 		return true
 
@@ -132,11 +140,14 @@ func view_rect(peer_id: int) -> Rect2:
 ## fragment on the far edge is the least. The mass comes off the replicating behaviour
 ## rather than out of the world, so this stays correct on a peer that only has the
 ## replicated view.
+@warning_ignore("native_method_override")
 func _score(
-	observer: GSNetIdentity,
-	entity: GSNetIdentity,
+	observer_object: Object,
+	entity_object: Object,
 	_context: Dictionary
 ) -> float:
+	var observer := observer_object as GSNetIdentity
+	var entity := entity_object as GSNetIdentity
 	if observer == null or entity == null:
 		return 1.0
 
