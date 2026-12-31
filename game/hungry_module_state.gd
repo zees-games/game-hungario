@@ -399,11 +399,6 @@ func _report_round_points(_number: int, _winner: int, outcome: int) -> void:
 			var _r := report_points(session, "round_played", 1, {"humans": roster.joined.size()})
 
 
-## Republishes a player's rank_score from the stored lifetime baseline plus this session.
-func _publish_rank(key: StringName) -> void:
-	if rank != null and stats.has_player(key):
-		var _s := rank.publish_lifetime(key, stats.session_values(key), stats.schema)
-
 ## Starts counting for a session under gs-game's stable per-server key (guests too); a bot is counted under nothing.
 func _begin_stats(session: GSClientSession) -> void:
 	if stats == null:

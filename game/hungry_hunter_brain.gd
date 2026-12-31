@@ -22,6 +22,9 @@ extends "res://addons/gs_npc_ai/runtime/gs_npc_ai_brain.gd"
 ## hunter with its own copy would chase things it cannot eat the moment somebody did, which
 ## reads as broken pathfinding rather than as a number that drifted. It is asked for
 ## through [HungryHunters], which is the one thing here that knows what a world is.
+##
+## [b]This file only builds the machine.[/b] What a state does and when it changes is
+## `GSSimHungryHunterBrain` in gs-sim.
 
 const HungryTuning := preload("hungry_tuning.gd")
 
@@ -35,12 +38,8 @@ var mass: float = 40.0
 ## How fast it moves, in units a second.
 var speed: float = 160.0
 
-## Where it is heading when it has nobody. An angle, wandered rather than re-rolled.
-var _wander_angle: float = 0.0
-
-## The world, so a hunter can ask what is near it. Set by [HungryHunters] through `meta`,
-## and read through [method _link] rather than in [method _build].
-var _hunters: Object = null
+## What the machine's states run. Held here: a `Callable` does not keep it alive.
+var _mind: RefCounted = GSNativeHooks.make(&"GSSimHungryHunterBrain", "a hunter stands still")
 
 
 func _build() -> void:
@@ -53,149 +52,29 @@ func _build() -> void:
 	# horde reproducible in a suite. It is also the only reason a hunter that spawned in
 	# the same place twice does not walk the same way twice. `npc.seed`, not
 	# `npc.instance_id`: the object id moves whenever anything earlier allocates an object.
-	_wander_angle = float(npc.seed % 628) / 100.0 if npc != null else 0.0
+	if _mind == null:
+		return
+	_mind.angle = float(npc.seed % 628) / 100.0 if npc != null else 0.0
 
 	machine = GSNpcAiMachine.new()
 
 	machine.add(
-		GSNpcAiState.make(STATE_WANDER, _wander)
-			.when(_sees_prey, STATE_CHASE)
-			.when(_sees_predator, STATE_FLEE)
+		GSNpcAiState.make(STATE_WANDER, _mind.wander)
+			.when(_mind.sees_prey, STATE_CHASE)
+			.when(_mind.sees_predator, STATE_FLEE)
 	)
 	machine.add(
-		GSNpcAiState.make(STATE_CHASE, _chase)
-			.when(_sees_predator, STATE_FLEE)
-			.when(func(_c: GSNpcAiContext) -> bool: return not _sees_prey(_c), STATE_WANDER)
+		GSNpcAiState.make(STATE_CHASE, _mind.chase)
+			.when(_mind.sees_predator, STATE_FLEE)
+			.when(_mind.lost_prey, STATE_WANDER)
 	)
 	machine.add(
 		# [b]Fleeing has a floor as well as a condition.[/b] `after` is what stops a
 		# hunter that is exactly on the ratio boundary flickering between CHASE and FLEE
 		# every tick — which looks like a hunter having a fit and is the classic broken
 		# NPC this family already documented in game-playlot's chaser.
-		GSNpcAiState.make(STATE_FLEE, _flee)
+		GSNpcAiState.make(STATE_FLEE, _mind.flee)
 			.after(1.5, STATE_WANDER)
 	)
 
 	initial_state = STATE_WANDER
-
-
-# --- States ----------------------------------------------------------------
-
-func _wander(ctx: GSNpcAiContext) -> void:
-	if npc == null or not npc.is_alive():
-		return
-
-	# Wandered, not re-rolled. A direction chosen fresh every tick is Brownian motion: it
-	# averages to standing still, and a hunter that never goes anywhere is one players
-	# never meet.
-	var next: PackedFloat64Array = GSNpcAiSteering.native().wander(_wander_angle, 0.5, npc.seed + int(ctx.now * 4.0))
-	_wander_angle = next[0]
-
-	var heading := Vector3(next[1], 0.0, next[2])
-	var here := npc.position()
-
-	# Turned back at the wall rather than clamped there. A hunter pressed against an edge
-	# with a heading into it is a hunter that never leaves the edge, and the arena's
-	# corners would collect every hunter on the server.
-	if _link() != null and _link().has_method(&"is_near_edge"):
-		if bool(_link().call(&"is_near_edge", GSNpcInstance.from_plane(here))):
-			heading = Vector3(-here.x, 0.0, -here.z).normalized()
-			_wander_angle = atan2(heading.z, heading.x)
-
-	# Slower than a chase, because a hunter that patrols at full speed is one nobody can
-	# outrun and one nobody can sneak up on either.
-	steer_toward(here + heading * 200.0, speed * 0.45, ctx.delta)
-
-
-func _chase(ctx: GSNpcAiContext) -> void:
-	var goal := _target_position()
-
-	if goal == Vector3.INF:
-		return
-
-	# `steer_with_spacing` rather than `steer_toward`: twelve hunters converging on one
-	# player climb each other, and the one on top has a horizontal offset of nothing from
-	# the one below — so it chases perfectly at a dead stop with every number about it
-	# correct. gs-npc-ai found that and the separation is why this call exists.
-	steer_with_spacing(goal, speed, ctx.delta, 90.0)
-
-
-func _flee(ctx: GSNpcAiContext) -> void:
-	var threat := _target_position()
-
-	if threat == Vector3.INF:
-		return
-
-	var here := npc.position()
-	steer_toward(here + Vector3(here.x - threat.x, 0.0, here.z - threat.z).normalized() * 200.0, speed * 1.1, ctx.delta)
-
-
-# --- Conditions ------------------------------------------------------------
-
-## Whether what it is looking at is something it could eat.
-##
-## [b]Behind [method has_reacted], which is the gate every "act on what you see" branch
-## belongs behind.[/b] An NPC that turns and commits on the tick it first perceives
-## somebody is one no player can ever surprise, and the arena shooters' characteristics
-## table exists because that is the difference between a bot and an opponent.
-func _sees_prey(_ctx: GSNpcAiContext) -> bool:
-	if not npc.has_target() or not has_reacted():
-		return false
-
-	var other := _target_mass()
-	return other > 0.0 and mass >= other * _eat_ratio()
-
-
-func _sees_predator(_ctx: GSNpcAiContext) -> bool:
-	if not npc.has_target():
-		return false
-
-	# [b]No reaction gate on fleeing, deliberately.[/b] Reaction time is how long it takes
-	# to decide to attack; running away from something that is eating you is a reflex, and
-	# a hunter that stood still for a third of a second while being swallowed would read
-	# as one that had not noticed.
-	var other := _target_mass()
-	return other > 0.0 and other >= mass * _eat_ratio()
-
-
-func _target_position() -> Vector3:
-	if _link() == null or not _link().has_method(&"position_of"):
-		return Vector3.INF
-
-	return _link().call(&"position_of", npc.target_id)
-
-
-## The world's ratio, asked for rather than kept.
-func _eat_ratio() -> float:
-	if _link() == null or not _link().has_method(&"eat_ratio"):
-		return 1.25
-
-	return float(_link().call(&"eat_ratio"))
-
-
-func _target_mass() -> float:
-	# `mass_of_candidate`, not `mass_of`. The latter is a static that answers what a KIND
-	# of hunter weighs; this asks what the thing it is looking at weighs. Two questions
-	# one letter apart is exactly the sort of collision a duck-typed call cannot catch,
-	# so the names are different rather than overloaded.
-	if _link() == null or not _link().has_method(&"mass_of_candidate"):
-		return 0.0
-
-	return float(_link().call(&"mass_of_candidate", npc.target_id))
-
-
-## [HungryHunters], read on first use rather than in [method _build].
-##
-## [b]It was read in `_build`, and `_build` runs before it is there.[/b] gs-npc attaches
-## the brain inside the spawn and emits `spawned` after it, and `spawned` is where
-## [HungryHunters] puts itself in the NPC's `meta` — so every hunter ever spawned held a
-## null here, never saw anybody as prey or predator (both need a mass, and the mass came
-## through this), and wandered for its whole life. Nothing errored: every call site
-## already treated a missing link as "nobody to chase". Found 2026-09-25 by the first
-## check that ever asked a hunter to catch somebody (`headless_round`'s "a hunter goes
-## round a rock"); `dedicated` counted hunters and never watched one hunt.
-func _link() -> Object:
-	if _hunters == null and npc != null:
-		_hunters = npc.meta.get("hunters")
-
-	return _hunters

@@ -44,7 +44,6 @@ var director: GSNpcDirector = null
 
 ## The world this hunts in. Set before [method setup].
 var world: HungryWorld = null
-const NOBODY: Dictionary[Variant, Variant] = {}
 var _native := HungryWorldNative.new()
 
 ## Whether this end actually runs hunters. A client mirrors and never spawns.
@@ -396,16 +395,8 @@ func _keep_nav_current() -> void:
 var _bodies: RefCounted = GSNativeHooks.make(&"GSSimHungerBody", "hunters pass through rocks and are drawn where they spawned")
 
 
+## What gs-npc and the director call each player: `p<player id>`, filled natively.
 var _tags: Dictionary[int, StringName] = {}
-
-## What gs-npc and the director call player [param id], spelled once: both ask for everybody every tick.
-# hot-script: one dictionary read a player
-func _tag(id: int) -> StringName:
-	if not _tags.has(id):
-		var tag := PLAYER_PREFIX + str(id)  # perf-lint: allow string_build once a player
-		_tags[id] = StringName(tag)  # perf-lint: allow alloc once a player
-	return _tags[id]
-
 
 ## The players [member _told_names] names, in its order.
 var _told_ids := PackedInt64Array()
@@ -428,74 +419,6 @@ func count() -> int:
 			alive += 1
 
 	return alive
-
-
-func state_of(wire_id: int) -> Dictionary:
-	return (_hunters.get(wire_id, NOBODY) as Dictionary).duplicate()
-
-
-## Everything the authority holds, as `[wire_id, kind_index, at, radius, alive]` rows.
-func wire_rows() -> Array:
-	var out: Array = []
-
-	for wire_id in _hunters.keys():
-		var state: Dictionary = _hunters[wire_id]
-		out.append([
-			int(wire_id),
-			index_of(state["kind"]),
-			state["at"],
-			float(state["radius"]),
-			bool(state["alive"]),
-		])
-
-	return out
-
-
-
-## The world's eat ratio. Asked for rather than copied into the brain.
-func eat_ratio() -> float:
-	if world == null or world.tunables == null or world.tunables.mass_rules == null:
-		return 1.25
-
-	return world.tunables.mass_rules.eat_ratio
-
-
-## Where a candidate is, in gs-npc's plane. `Vector3.INF` when it has gone.
-func position_of(candidate_id: StringName) -> Vector3:
-	var monster := _monster_for(candidate_id)
-
-	if monster == null or not monster.alive:
-		return Vector3.INF
-
-	return GSNpcInstance.to_plane(monster.centre())
-
-
-## What a candidate weighs, for the ratio. Zero when it has gone.
-func mass_of_candidate(candidate_id: StringName) -> float:
-	var monster := _monster_for(candidate_id)
-	return monster.mass() if monster != null and monster.alive else 0.0
-
-
-## Whether a point is close enough to the wall that a wanderer should turn round.
-func is_near_edge(at: Vector2) -> bool:
-	if world == null or world.arena == null:
-		return false
-
-	var bounds := world.arena.bounds
-	var margin := 300.0
-
-	return at.x < bounds.position.x + margin or at.x > bounds.end.x - margin \
-		or at.y < bounds.position.y + margin or at.y > bounds.end.y - margin
-
-
-func _monster_for(candidate_id: StringName) -> HungryMonster:
-	var text := String(candidate_id)
-
-	if not text.begins_with(PLAYER_PREFIX) or world == null:
-		return null
-
-	var id := text.substr(PLAYER_PREFIX.length())
-	return world.monster_for(id.to_int()) if id.is_valid_int() else null
 
 
 func describe_lines() -> PackedStringArray:
