@@ -4,6 +4,7 @@ extends "hungry_world_adopt.gd"
 const HungryMonster := preload("hungry_monster.gd")
 const HungryNetCommand := preload("net/hungry_net_command.gd")
 const HungryPiece := preload("hungry_piece.gd")
+const _state_type := GS2DState
 const HungryPlayerStack := preload("hungry_player_stack.gd")
 const HungryPreset := preload("hungry_preset.gd")
 const HungryTuning := preload("hungry_tuning.gd")
@@ -344,56 +345,6 @@ func _chosen_layout_variant() -> String:
 	return preset.layout_variant
 
 
-## Adopts the authority's field seed and empties the field. Client side.
-func adopt_field_seed(new_seed: int) -> void:
-	for grid_id in field.alive_ids():
-		arena.grid.remove(grid_id)
-
-	field.reseed(new_seed)
-	field_changed.emit()
-
-
-func add_player(id: int, display_name: String) -> GSResult:
-	if _monsters.has(id):
-		return GSResult.fail(GSError.CODE_STATE, "Player %d is already here." % id)
-
-	var monster := HungryMonster.make(id, display_name)
-	monster.predicted = predicted
-	_monsters[id] = monster
-	_roster = null
-
-	var added := match_node.add_player(str(id), display_name, _tick)
-
-	if not added.ok:
-		_monsters.erase(id)
-		_roster = null
-		return added
-
-	if player_stack != null:
-		player_stack.add_player(id, display_name)
-
-	return GSResult.success(monster)
-
-
-func remove_player(id: int) -> void:
-	var monster := monster_for(id)
-
-	if monster == null:
-		return
-
-	for piece in monster.pieces.duplicate():
-		_destroy_piece(piece)
-
-	if player_stack != null:
-		# Before gs-match forgets them: the stack reads the match for the records it
-		# files, and after `remove_player` there is nothing there to read.
-		player_stack.drop_player(id)
-
-	match_node.remove_player(str(id))
-	_monsters.erase(id)
-	_roster = null
-
-
 func monster_for(id: int) -> HungryMonster:
 	return _monsters.get(id)
 
@@ -430,44 +381,6 @@ func piece_count() -> int:
 
 
 ## Puts a player in the world with one piece.
-func spawn(id: int, at: Vector2 = Vector2.INF) -> void:
-	var monster := monster_for(id)
-
-	if monster == null:
-		return
-
-	for piece in monster.pieces.duplicate():
-		_destroy_piece(piece)
-
-	monster.clear_pieces()
-	monster.effects.clear()
-
-	var position := at if at != Vector2.INF else _safe_spawn(id)
-	# The trait trades starting mass against speed, so it is applied here rather than
-	# folded into the constant: two players spawn at different sizes and the number a
-	# reader looks up is still the one in HungryContent.
-	var start := HungryContent.START_MASS * HungryContent.trait_mass(monster.trait_id)
-	attach_piece(monster, position, start)
-
-	monster.carried.clear()
-
-	# Everybody spawns holding one of whatever they chose. It is the only mechanical thing
-	# the loadout does on the way in, and it is what makes the choice visible in the first
-	# ten seconds rather than the first ten minutes.
-	monster.take_item(monster.starter_item())
-
-	monster.best_mass = start
-	monster.split_ready_tick = _tick
-	monster.throw_ready_tick = _tick
-	monster.eject_ready_tick = _tick
-	monster.apply_effect(
-		HungryContent.FLAG_PROTECTED,
-		_tick + match_node.spawn_protection_ticks()
-	)
-
-	player_spawned.emit(id)
-
-
 ## A spawn position with nobody big enough to eat you standing on it.
 func _safe_spawn(id: int) -> Vector2:
 	# [b]The director first, and it is the same rule rather than a different one.[/b]
@@ -510,61 +423,6 @@ func _clear_of_layout(at: Vector2) -> Vector2:
 
 	var start_radius := tunables.mass_rules.radius_for(HungryContent.START_MASS)
 	return layout.nearest_clear(at, start_radius, arena.bounds)
-
-
-## Creates a piece and registers it with the arena.
-func attach_piece(
-	monster: HungryMonster,
-	at: Vector2,
-	mass: float,
-	forced_id: int = 0
-) -> HungryPiece:
-	var piece_id := forced_id
-
-	if piece_id <= 0:
-		piece_id = _next_piece_id
-		_next_piece_id += 1
-	else:
-		_next_piece_id = maxi(_next_piece_id, piece_id + 1)
-
-	var piece := HungryPiece.make(
-		piece_id, monster.id, at, mass, tunables.mass_rules, _tick
-	)
-
-	monster.add_piece(piece)
-	_pieces[piece.id] = piece
-	arena.register(piece.id, piece.state)
-
-	if is_authority:
-		monster.flags = monster.effect_flags(_tick)
-		GS2DAdminModifiers.adopt(piece.state, monster.admin)
-
-	_one[0] = monster
-	_native_tick.sweep(_one, _tick)
-
-	piece_created.emit(piece)
-	return piece
-
-
-func _destroy_piece(piece: HungryPiece) -> void:
-	arena.forget(piece.id)
-	_pieces.erase(piece.id)
-
-	var monster := monster_for(piece.owner_id)
-
-	if monster != null:
-		monster.remove_piece(piece.id)
-
-	piece_destroyed.emit(piece)
-
-
-## Changes a piece's mass and puts it back inside the world.
-func _grow(piece: HungryPiece, mass: float) -> void:
-	if outgrown == Outgrown.CAP and mass > piece.mass():
-		mass = _mass_that_fits(piece, mass)
-
-	piece.set_mass(mass, tunables.mass_rules)
-	piece.state.position = arena.clamp_position(piece.state.position, piece.radius())
 
 
 ## How deep [param piece] would sit in a rock at [param mass], where it stands, after the
@@ -813,13 +671,6 @@ func decide_death(player_id: int, swallowed: bool, power: float, mass: float, aw
 
 
 ## Removes a piece the authority says is gone. Client side.
-func forget_piece(piece_id: int) -> void:
-	var piece := piece_for(piece_id)
-
-	if piece != null:
-		_destroy_piece(piece)
-
-
 func _sorted_piece_ids() -> Array[int]:
 	var out: Array[int] = []
 	out.assign(_pieces.keys())
@@ -1099,10 +950,6 @@ func current_tick() -> int:
 	return _tick
 
 
-func set_tick(value: int) -> void:
-	_tick = value
-
-
 func describe() -> Dictionary:
 	return {
 		"tick": _tick,
@@ -1139,19 +986,3 @@ func describe_lines() -> PackedStringArray:
 		])
 
 	return out
-
-
-## Adopts the authority's world size. Client side, from the hello.
-func adopt_world_size(size: Vector2) -> void:
-	if size.x <= 1.0 or size.y <= 1.0 or size.is_equal_approx(world_size):
-		return
-
-	world_size = size
-	arena.bounds = Rect2(-size * 0.5, size)
-
-	if arena.body != null:
-		arena.body.bounds = arena.bounds
-
-	field.set_bounds(arena.bounds)
-
-	GSLog.debug(CHANNEL, "adopted the authority's world size", {"size": size})

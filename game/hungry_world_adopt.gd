@@ -22,25 +22,6 @@ var _shots: Dictionary = {}
 var _next_shot_id: int = 1
 
 
-## Adopts the authority's layout. Client side, from the hello.
-func adopt_layout(layout_id: StringName) -> void:
-	layout = HungryLayout.for_id(layout_id, arena.bounds)
-
-	GSLog.debug(CHANNEL, "adopted the authority's layout", {
-		"layout": String(layout_id), "blocks": layout.count(),
-	})
-
-
-## Adopts the numbers the authority predicts with. Client side, from the hello.
-func adopt_predicted(carried: HungryPredicted) -> void:
-	if carried == null or not carried.is_sane():
-		return
-
-	predicted.adopt(carried)
-	tunables.max_speed = carried.max_speed
-	tunables.mass_rules.merge_delay_sec = carried.merge_delay_sec
-
-
 func projectiles() -> Array[HungryProjectile]:
 	var out: Array[HungryProjectile] = []
 	var keys := _shots.keys()
@@ -48,20 +29,6 @@ func projectiles() -> Array[HungryProjectile]:
 	for key in keys:
 		out.append(_shots[key])
 	return out
-
-
-## Mirrors a throw the authority has announced. Client side.
-func adopt_projectile(shot: HungryProjectile) -> void:
-	if shot == null or shot.id <= 0:
-		return
-
-	_shots[shot.id] = shot
-	_next_shot_id = maxi(_next_shot_id, shot.id + 1)
-
-
-## Removes a projectile the authority says has landed. Client side.
-func drop_projectile(shot_id: int) -> void:
-	_shots.erase(shot_id)
 
 
 ## With gs-sim's grid2d the bots' neighbour loop runs natively over a copy of the arena's grid
