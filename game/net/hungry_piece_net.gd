@@ -47,8 +47,7 @@ var last_state_tick: int = -1
 static var _seat: RefCounted = _make_seat()
 static var _shared_work: RefCounted = _make_player_work()
 
-## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
-## methods below are for a script that calls or extends them.
+## The same player work serves input, simulation and replay.
 var _work: RefCounted = _shared_work
 
 
@@ -133,100 +132,6 @@ func _register_net_vars() -> void:
 	# Server-driven: the owner's prediction never changes either, so a change is not a misprediction.
 	replicate(&"net_blind", GSNetVar.Type.BOOL).to_owner_only().server_driven()
 	replicate(&"net_beacon", GSNetVar.Type.BOOL).server_driven()
-
-
-# --- Input -----------------------------------------------------------------
-
-## Takes one tick of a peer's intent.
-##
-## Already sanitised: [method GSNetManager._apply_input] calls
-## [method GSNetInput.sanitise] before this runs, on the server, because everything in
-## it came from a client. It is handed to the bridge rather than kept here, because a
-## monster's command belongs to the monster and not to each of its sixteen pieces.
-func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	if _work != null:
-		_work.apply_input(self, input)
-
-
-# --- Simulation ------------------------------------------------------------
-
-## Advances this piece by one tick, on whichever machine is entitled to.
-##
-## [b]The two sides do not take the same route, and they must not.[/b]
-##
-## On the authority the whole world has to tick as one: everybody moves, then eating is
-## resolved against the world as it is [i]afterwards[/i], then merges, then projectiles.
-## Resolving one piece's eating before the next piece has moved would decide a
-## half-tick-stale collision, and at these speeds that is several units. So the first
-## behaviour to reach this on a given tick drives the entire world through
-## [method HungryNetBridge.ensure_world_ticked], and the rest find it already done and
-## only copy their own state out.
-##
-## On a predicting client this runs the motor for this piece and nothing else. That is
-## deliberate and it is the one place this game's prediction is knowingly incomplete —
-## see [method HungryNetBridge.client_tick].
-func _net_simulate(tick: int, delta: float) -> void:
-	if _work != null:
-		_work.simulate(self, tick, delta)
-
-
-## Copies the simulation into the replicated properties, and onto the node.
-##
-## The node's position is not decoration: [method GSNetIdentity.world_position] reads it
-## and that is what interest management and prioritisation are computed from. A piece
-## whose node never moved would be judged relevant from wherever it spawned.
-##
-## A beaconed monster is relevant to everybody, wherever it is: the beacon's whole job is
-## that the arena can find this player, and a client whose view rectangle had cut them
-## would receive neither the flag nor the position to draw it at. On the authority only:
-## relevance is the server's decision, and a client's copy of the flag decides nothing.
-func pull() -> void:
-	if _seat != null:
-		_seat.pull(self, null)
-
-
-## Copies received state back into the simulation. Receiving side.
-##
-## Runs for a remote piece, where it is the only thing that moves it, and for the owning
-## client, where it is the rewind half of reconciliation — the server's answer is adopted
-## wholesale and [GSNetPredictor] replays every unacknowledged command on top of it.
-##
-## The radius is [i]derived[/i] from the received mass rather than replicated. Sending
-## both would let them disagree by a rounding error and put a monster's eat radius and
-## its drawn radius in different places.
-##
-## The effect bits belong to the monster, not to this piece: speed is a property of the
-## whole set, and reading it off the replicated flags is what lets a client predict a
-## rushing or frosted monster at the right speed. See [member HungryMonster.flags]. Every
-## piece carries the same blind and beacon bits; a non-owner never receives `net_blind`
-## and always writes false, which is the point of it being owner-only.
-##
-## [b]The node is not moved on the owning client.[/b] There it is where the prediction drew
-## it, and [GSNetPredictor] measures a correction as how far reconciling moved it: moving it
-## to the snapshot first made every reconcile measure the replay itself (one tick of
-## motion, 2.0 units) as a correction, 0.968 of snapshots. The replay's own `pull` puts it
-## where the reconciled piece is.
-func _net_state_applied(tick: int) -> void:
-	if _seat != null:
-		_seat.applied(self, tick)
-
-
-## Copies the interpolated position into the simulation, every frame, on a remote piece.
-##
-## [b]Without this the interpolator's work is thrown away.[/b]
-## [method _net_state_applied] runs when a snapshot arrives — a few times a second — and
-## it is the only other place `net_position` is read. A remote monster driven only by that
-## moves in 20 Hz steps, in a game whose whole feel is smooth continuous motion, while the
-## smoothed value sits in a property nothing reads. It looks like the interpolator is
-## broken; it is not, it is unread.
-##
-## Deliberately not the bookkeeping half. [member last_state_tick] is what reconciliation
-## rewinds to and the tick here is a *render* tick, behind the server's — recording it
-## would rewind a prediction to a tick the server never sent. gs-net does not call this
-## on a predicted entity for the same reason.
-func _net_interpolated(_tick: int) -> void:
-	if _seat != null:
-		_seat.interpolated(self)
 
 
 func describe() -> Dictionary:

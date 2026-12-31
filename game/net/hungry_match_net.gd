@@ -51,34 +51,6 @@ func _register_net_vars() -> void:
 		declaration.with_priority(8.0)
 
 
-func _net_simulate(tick: int, _delta: float) -> void:
-	if identity == null or not identity.is_authoritative:
-		return
-
-	if bridge != null:
-		bridge.ensure_world_ticked(tick)
-
-	if world != null:
-		GSMatchNetSync.pull(world.match_node, self, tick)
-
-
-func _net_state_applied(tick: int) -> void:
-	last_state_tick = tick
-
-
-## Seconds left on the clock, from the replicated end tick and this client's own tick.
-##
-## Returns -1 when there is no clock, matching [method GSMatch.seconds_remaining], so a
-## HUD has one branch rather than two.
-func seconds_remaining(current_tick: int, tick_rate: int) -> float:
-	return GSMatchNetSync.seconds_remaining(self, current_tick, tick_rate)
-
-
-func state_name() -> String:
-	var names := GSMatch.State.keys()
-	return String(names[net_state]) if net_state < names.size() else "?"
-
-
 func describe() -> Dictionary:
 	return {
 		"state": state_name(),
