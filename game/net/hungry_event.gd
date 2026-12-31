@@ -20,7 +20,7 @@ const NAME := &"hungry.event"
 
 ## Bits the kind occupies. Thirty-two kinds is well past what this game will ever have,
 ## and the spare bits cost nothing next to the body.
-const _kind_limit := HungryEvents.Kind.size()
+var _kind_limit: int = HungryEvents.Kind.size()
 const KIND_BITS := 5
 
 ## Largest body accepted. A full field resynchronisation is the biggest thing that

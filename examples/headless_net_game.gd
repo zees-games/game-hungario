@@ -105,7 +105,7 @@ func _test_direction_enforced() -> void:
 	_server_net.messages.encode(event, writer)
 
 	var before := _server_net.stats.direction_violations
-	var refused := _server_net.receive(writer.to_bytes(), CLIENT_PEER)
+	var refused: GSResult = _server_net.receive(writer.to_bytes(), CLIENT_PEER)
 
 	_check(not refused.ok, "a client may not send a server-to-client event")
 	_check(

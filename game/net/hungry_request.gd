@@ -15,7 +15,7 @@ const HungryEvents := preload("hungry_events.gd")
 
 const NAME := &"hungry.request"
 
-const _kind_limit := HungryEvents.Ask.size()
+var _kind_limit: int = HungryEvents.Ask.size()
 const KIND_BITS := 4
 
 ## An avatar is a couple of dozen bytes. This is two orders of magnitude of headroom and

@@ -60,7 +60,7 @@ func _test_handshake() -> void:
 	var mine := _client_world.monster_for(7)
 	_check(mine != null and mine.alive, "and the client's monster is alive")
 
-	var predicted := _client_net.registry.predicted()
+	var predicted: Array[GSNetIdentity] = _client_net.registry.predicted()
 	_check(
 		predicted.size() == mine.piece_count(),
 		"and the client predicts every piece it owns (%d)" % predicted.size()

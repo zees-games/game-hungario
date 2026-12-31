@@ -114,7 +114,7 @@ func _on_chat_command(peer_id: int, command: String, args: PackedStringArray) ->
 func _voter_is_admin(voter: StringName) -> bool:
 	var player_id := String(voter).to_int()
 	var peer_id := hbridge.peer_for_player(player_id)
-	var session := server.session_of(peer_id) if peer_id > 0 else null
+	var session: GSClientSession = server.session_of(peer_id) if peer_id > 0 else null
 	# CHANGEMAP, not any flag: `is_admin()` is "holds a flag at all", which a reserved slot
 	# or admin chat satisfies, and this gates extending the map, an instant rtv and the
 	# nomination bypasses. The console's own extend asks for CHANGEMAP; the wire must too.
