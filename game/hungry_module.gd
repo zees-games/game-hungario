@@ -384,7 +384,7 @@ func _build_hunters() -> GSResult:
 
 	hunters.set_enabled(_cv_hunters != null and _cv_hunters.get_int() != 0)
 	_scatter_hazards_at_load()
-	hunters.hunter_changed.connect(_on_hunter_changed)
+	hunters.hunter_changed.connect(hbridge.hunter_changed.bind(hunters))
 	hunters.piece_hunted.connect(_on_piece_hunted)
 	hazards.placed.connect(_on_hazard_placed)
 	hazards.cleared.connect(_on_hazard_cleared)

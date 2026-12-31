@@ -504,29 +504,9 @@ func _avatar_for(session: GSClientSession) -> GSAvatar:
 	return avatar as GSAvatar if avatar is GSAvatar else null
 
 
-## Keeps the bot population where [GSBotQuota] says and hands each one its command.
-## Every tick: it is two counts and a comparison, and a joining person takes a bot's place on the tick
-## they arrive. A leaver is out of the world before the next tick, so nobody half-disconnected counts.
 func _drive_bots() -> void:
-	var wanted := 0
+	GSSimHungryNet.drive_bots(self)
 
-	if _quota != null:
-		var humans := maxi(world.player_ids().size() - _bots.size(), 0)
-		var slots: int = server.config.max_players if server != null and server.config != null else -1
-		wanted = _quota.wanted(humans, slots)
-
-	# gs-bot's roster: named from its pool, never a person's name, newest out first.
-	# The names in use are asked for only on the ticks that add one.
-	var taken: Array = []
-	if wanted > _bots.size():
-		for id in world.player_ids():
-			var someone := world.monster_for(id)
-			if someone != null:
-				taken.append(someone.display_name)
-	var _kept := _roster.keep(wanted, _bots.keys(), _add_bot, _remove_bot, taken)
-
-	HungryBot.drive(world, _bot_commands, tick)
-	hbridge._commands.merge(_bot_commands, true)
 
 func _remove_bot(doomed: Variant) -> void:
 	world.remove_player(int(doomed))

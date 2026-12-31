@@ -1,24 +1,5 @@
 extends "./hungry_module_console.gd"
 
-## The module drives no clock of its own: the base ticks once, then this runs.
-func _can_tick() -> bool:
-	return hbridge != null and world != null
-
-func _game_tick(_tick: int, _delta: float) -> void:
-	_drive_bots()
-	_follow_npc_lod()
-
-	# After the world's own tick: hunters read where everybody is and hazards push pieces out of rocks,
-	# both on positions the movement just produced, or they see a one-tick lag.
-	if hunters != null and hunters.is_enabled():
-		hunters.tick(1.0 / float(world.tick_rate))
-
-	if hazards != null:
-		hazards.resolve()
-
-	if maps != null:
-		maps.advance(1.0 / float(world.tick_rate))
-
 ## Our disconnect handler goes on the server before the roster's, so it still sees the player in the world.
 func _build_roster() -> void:
 	if server != null:
@@ -259,23 +240,6 @@ func _on_change_due(game_id: StringName) -> void:
 	server.games.change_game(game_id, "vote")
 
 
-func _on_hunter_changed(hunter_id: int) -> void:
-	var state := hunters.state_of(hunter_id)
-
-	if state.is_empty():
-		# Gone. Announced as not-alive so a client drops it, rather than simply stopping
-		# being mentioned — which would leave it drawn for ever.
-		hbridge.broadcast_hunter(hunter_id, 0, Vector2.ZERO, 0.0, false)
-		return
-
-	hbridge.broadcast_hunter(
-		hunter_id,
-		HungryHunters.index_of(state["kind"]),
-		state["at"],
-		float(state["radius"]),
-		bool(state["alive"])
-	)
-
 ## A hunter ate somebody's piece. Counted, so the secret achievement can be earned.
 func _on_piece_hunted(player_id: int, _mass: float) -> void:
 	var key := _stat_key(player_id)
@@ -391,11 +355,3 @@ func _register_games() -> void:
 			log_warn("could not register a game", {
 				"game": descriptor.game_id, "error": str(added.error)
 			})
-
-
-## The hunters' level of detail and sense workers follow the `npc_lod*` cvars (gs-game's GSGameNpcLod; all off by default).
-func _follow_npc_lod() -> void:
-	if hunters == null or hunters.spawner == null:
-		return
-	if npc_lod == null or npc_lod.spawner != hunters.spawner:
-		var _lod := attach_npc_lod(hunters.spawner)

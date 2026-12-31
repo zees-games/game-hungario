@@ -14,7 +14,6 @@ const LayoutNative := preload("hungry_layout_native.gd")
 const CHANNEL := "hungry.hunters"
 
 ## How far off a hunter still counts as pressure on a player.
-const PRESSURE_REACH := 1800.0
 
 ## The scene every hunter is. Bare: a hunter has no art and is drawn by the client from
 ## its kind and its radius, exactly as a piece of food is.
@@ -27,7 +26,6 @@ static var HUNTER_BRAIN := HungryPaths.rebase("res://game/hungry_hunter_brain.gd
 const PLAYER_PREFIX := "p"
 
 ## How often a hunter's state goes out, in ticks.
-const BROADCAST_EVERY := 12
 
 
 ## A hunter appeared, moved, or is gone. Both ends.
@@ -60,6 +58,7 @@ var _wire_of_instance: Dictionary = {}
 var _instance_of_wire: Dictionary = {}
 var _next_wire_id: int = 1
 
+var _wire_ids: PackedStringArray = PackedStringArray()
 var _tick: int = 0
 
 ## The layout the spawner's navigation was built from, so a game change — a new world
@@ -167,6 +166,7 @@ static func radius_of(id: StringName) -> float:
 
 ## Builds the spawner and the director on the authority, and nothing on a client.
 func setup(p_authoritative: bool, p_world: HungryWorld) -> GSResult:
+	_wire_ids = wire_ids()
 	authoritative = p_authoritative
 	world = p_world
 
@@ -342,29 +342,9 @@ func is_enabled() -> bool:
 
 
 
-## One authoritative step. Called from the module's tick, inside the netcode's.
+## One authoritative step, also available to a host that advances hunters independently.
 func tick(delta: float) -> void:
-	if not authoritative or spawner == null or world == null:
-		return
-
-	_tick += 1
-	_keep_nav_current()
-
-	# The candidate list is built once per tick, before the hunters run: once rather than per hunter to save allocations, and before so it holds where everybody is, not was.
-	_tell_of_players()
-
-	spawner.tick(delta)
-	director.tick(delta)
-
-	# After the steering and before the eating, so a hunter is stopped by a rock before it is asked whether it has reached anybody.
-	# [HungryWorld.tick] makes the same ordering argument about players.
-	_keep_out_of_the_level()
-
-	_resolve_eating()
-
-	if _tick % BROADCAST_EVERY == 0:
-		_broadcast_all()
-
+	GSSimHungryNet.tick_hunters(self, delta)
 
 
 ## The navigation grid's step, in world units.
@@ -412,17 +392,6 @@ func _keep_nav_current() -> void:
 	_seed_spawn_points()
 
 
-## Pushes every hunter out of the level's own geometry.
-func _keep_out_of_the_level() -> void:
-	if world == null or world.layout == null or world.layout.is_empty():
-		return
-
-	if _bodies == null:
-		return
-	var bounds := world.arena.bounds if world.arena != null else Rect2()
-	_bodies.keep_hunters_clear(spawner.all_npcs(), _kind_masses, bounds, world.layout.blocks)
-
-
 ## gs-sim's one call over every hunter's body; null without the library.
 var _bodies: RefCounted = GSNativeHooks.make(&"GSSimHungerBody", "hunters pass through rocks and are drawn where they spawned")
 
@@ -446,19 +415,6 @@ var _told_names: Array[StringName] = []
 var _kind_masses: Dictionary[StringName, float] = {}
 
 
-## Tells the spawner who a hunter may notice, and the director how hunted each of them is.
-# native-twin: GSSimHunger.hunted
-func _tell_of_players() -> void:
-	var seen := _native.hunted(world.monsters(), _hunters, _kind_masses, eat_ratio(), PRESSURE_REACH)
-	var ids: PackedInt64Array = seen[0]
-
-	if ids != _told_ids:
-		_on_players_changed(ids)
-
-	spawner.set_candidate_rows(_told_names, seen[1], seen[2], &"player")
-	director.report_rows(_told_names, seen[1], seen[3])
-
-
 func _on_players_changed(ids: PackedInt64Array) -> void:
 	for id in _told_ids:
 		if not ids.has(id):
@@ -470,10 +426,7 @@ func _on_players_changed(ids: PackedInt64Array) -> void:
 
 
 ## A hunter and a monster meeting. The same ratio everything else in this game uses.
-func _resolve_eating() -> void:
-	var monsters := world.monsters()
-	var met := _native.bites(monsters, _hunters, _kind_masses, eat_ratio())
-
+func _apply_meetings(monsters: Array, met: PackedInt64Array) -> void:
 	for i in range(0, met.size(), 4):
 		var wire_id := met[i]
 		var state: Dictionary = _hunters.get(wire_id, NOBODY)
@@ -559,20 +512,6 @@ func _on_removed(npc: GSNpcInstance, reason: StringName) -> void:
 		(_hunters[wire_id] as Dictionary)["alive"] = false
 
 	hunter_changed.emit(wire_id)
-
-
-func _broadcast_all() -> void:
-	if _bodies != null:
-		_bodies.place_hunters(_hunters, _instance_of_wire, spawner.all_npcs())
-
-	for wire_id in _hunters.keys():
-		hunter_changed.emit(int(wire_id))
-
-	# The dead ones, once each. They have been announced now.
-	for wire_id in _hunters.keys():
-		if not bool((_hunters[wire_id] as Dictionary)["alive"]):
-			_hunters.erase(wire_id)
-
 
 
 ## Takes a hunter's state the authority announced. Client side.
