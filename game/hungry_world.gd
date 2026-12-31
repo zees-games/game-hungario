@@ -353,27 +353,6 @@ func adopt_field_seed(new_seed: int) -> void:
 	field_changed.emit()
 
 
-## Applies a field delta. Client side.
-func apply_field_delta(
-	added: Array,
-	removed: Array,
-	planted: Dictionary = {}
-) -> void:
-	for entry in removed:
-		arena.grid.remove(int(entry))
-
-	field.apply_delta(added, removed, planted)
-
-	for entry in added:
-		var grid_id := int(entry)
-		arena.grid.place(grid_id, field.position_of(grid_id), field.radius_of(grid_id))
-
-	# Drained rather than left to accumulate: a client has nobody to send it to, and a
-	# delta nothing consumes is a dictionary that grows for the length of the session.
-	field.drain_delta()
-	field_changed.emit()
-
-
 func add_player(id: int, display_name: String) -> GSResult:
 	if _monsters.has(id):
 		return GSResult.fail(GSError.CODE_STATE, "Player %d is already here." % id)
@@ -1098,16 +1077,6 @@ func _cull_blocked(ids: Array[int]) -> Array[int]:
 			kept.append(ids[i])
 
 	return kept
-
-
-func _refill_field() -> void:
-	var placed := _cull_blocked(field.refill())
-
-	for grid_id in placed:
-		arena.grid.place(grid_id, field.position_of(grid_id), field.radius_of(grid_id))
-
-	if not placed.is_empty():
-		field_changed.emit()
 
 
 func _on_respawn_due(key: String, _spawn: GSSpawnPoint, _tick_value: int) -> void:

@@ -1,4 +1,4 @@
-extends RefCounted
+extends GSSimHungryField
 
 const HungryContent := preload("hungry_content.gd")
 const HungryLayoutNative := preload("hungry_layout_native.gd")
@@ -123,73 +123,6 @@ static func is_edible(grid_id: int) -> bool:
 # --- Queries ---------------------------------------------------------------
 
 ## Where a slot is. The three hashed fields derive it; planted food remembers it.
-func position_of(grid_id: int) -> Vector2:
-	var index := index_of(grid_id)
-
-	match kind_of(grid_id):
-		Kind.FOOD:
-			return food.position_of(index)
-		Kind.FRUIT:
-			return fruit.position_of(index)
-		Kind.ITEM:
-			return items.position_of(index)
-		Kind.PLANTED:
-			var row: Dictionary = _planted.get(index, {})
-			return row.get("position", Vector2.ZERO)
-		_:
-			return Vector2.ZERO
-
-
-func radius_of(grid_id: int) -> float:
-	match kind_of(grid_id):
-		Kind.FOOD:
-			return HungryContent.food_radius(food.variant_of(index_of(grid_id)))
-		Kind.FRUIT:
-			return HungryContent.FRUIT_RADIUS
-		Kind.ITEM:
-			return HungryContent.ITEM_RADIUS
-		Kind.PLANTED:
-			return HungryContent.FOOD_TIER_RADIUS[_planted_tier(index_of(grid_id))]
-		_:
-			return 0.0
-
-
-## What eating this is worth, in mass. Item drops are worth nothing: they are a charge.
-func mass_of(grid_id: int) -> float:
-	match kind_of(grid_id):
-		Kind.FOOD:
-			return HungryContent.food_mass(food.variant_of(index_of(grid_id)))
-		Kind.FRUIT:
-			return HungryContent.FRUIT_MASS
-		Kind.PLANTED:
-			return HungryContent.FOOD_TIER_MASS[_planted_tier(index_of(grid_id))]
-		_:
-			return 0.0
-
-
-func tier_of(grid_id: int) -> int:
-	match kind_of(grid_id):
-		Kind.FOOD:
-			return HungryContent.food_tier(food.variant_of(index_of(grid_id)))
-		Kind.PLANTED:
-			return _planted_tier(index_of(grid_id))
-		_:
-			return 0
-
-
-func fruit_kind_of(grid_id: int) -> HungryContent.Fruit:
-	return HungryContent.fruit_kind(fruit.variant_of(index_of(grid_id)))
-
-
-func item_id_of(grid_id: int) -> StringName:
-	return HungryContent.item_id(items.variant_of(index_of(grid_id)))
-
-
-func _planted_tier(index: int) -> int:
-	var row: Dictionary = _planted.get(index, {})
-	return int(row.get("tier", HungryContent.LURE_FOOD_TIER))
-
-
 func alive_count() -> int:
 	return food.alive_count() + fruit.alive_count() + items.alive_count() \
 		+ _planted.size()
@@ -241,28 +174,6 @@ func alive_ids() -> Array[int]:
 ## Returning false rather than silently succeeding is what lets the authority tell a
 ## real pickup from a duplicate claim: two pieces overlapping the same crumb on the same
 ## tick is normal, and one of them has to lose.
-func take(grid_id: int) -> bool:
-	var index := index_of(grid_id)
-	var took := false
-
-	match kind_of(grid_id):
-		Kind.FOOD:
-			took = food.take(index)
-		Kind.FRUIT:
-			took = fruit.take(index)
-		Kind.ITEM:
-			took = items.take(index)
-		Kind.PLANTED:
-			took = _planted.erase(index)
-		_:
-			took = false
-
-	if took:
-		_note_removed(grid_id)
-
-	return took
-
-
 ## Lays every field out completely. What a round start does.
 func fill_all() -> Array[int]:
 	var out: Array[int] = []
@@ -395,39 +306,6 @@ func drain_delta() -> Dictionary:
 ## are placed from the seed. A planted id whose position is missing is dropped rather
 ## than placed at the origin, because a crumb at (0,0) that nobody can eat is a bug that
 ## looks like a rendering glitch.
-func apply_delta(added: Array, removed: Array, planted: Dictionary = {}) -> void:
-	for entry in removed:
-		var grid_id := int(entry)
-		var index := index_of(grid_id)
-
-		match kind_of(grid_id):
-			Kind.FOOD:
-				food.take(index)
-			Kind.FRUIT:
-				fruit.take(index)
-			Kind.ITEM:
-				items.take(index)
-			Kind.PLANTED:
-				_planted.erase(index)
-
-	for entry in added:
-		var grid_id := int(entry)
-		var index := index_of(grid_id)
-
-		match kind_of(grid_id):
-			Kind.FOOD:
-				food.adopt(index)
-			Kind.FRUIT:
-				fruit.adopt(index)
-			Kind.ITEM:
-				items.adopt(index)
-			Kind.PLANTED:
-				var row: Variant = planted.get(grid_id)
-				if row is Dictionary:
-					_planted[index] = row
-					_next_planted = maxi(_next_planted, index + 1)
-
-
 ## The planted rows for a set of grid ids, so a delta can carry their positions.
 func planted_rows(grid_ids: Array) -> Dictionary:
 	var out: Dictionary = {}
