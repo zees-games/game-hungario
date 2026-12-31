@@ -274,7 +274,8 @@ func _test_lure() -> void:
 
 	_check(mismatched == 0, "and every crumb of it is in the grid where it says")
 
-	var rows := world.field.planted_rows(planted_ids)
+	var rows := planted_ids.filter(func(id: int) -> bool:
+		return world.field._planted.get(HungryField.index_of(id)) is Dictionary)
 	_check(
 		rows.size() == planted_ids.size(),
 		"and each one has a position to send"

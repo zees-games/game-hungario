@@ -1,7 +1,6 @@
 extends GSSimHungryField
 
 const HungryContent := preload("hungry_content.gd")
-const HungryLayoutNative := preload("hungry_layout_native.gd")
 const HungryField := preload("hungry_field.gd")
 
 ## Everything edible in the world, and the one id space it shares with the monsters.
@@ -45,7 +44,7 @@ var items: GS2DScatter = null
 var _planted: Dictionary = {}
 var _next_planted: int = 0
 
-## Grid ids added and removed since [method drain_delta] was last called.
+## Grid ids added and removed since the server last sent a delta.
 ##
 ## Accumulated rather than signalled per event: a snapshot goes out every few ticks and
 ## batching a tick's worth of eating into one list is the difference between one small
@@ -214,17 +213,6 @@ func reseed(new_seed: int) -> void:
 	_removed.clear()
 
 
-## Places up to each field's budget. Returns the grid ids placed. gs-sim's [code]GSSimHungerLevel[/code] does the
-## three scatters in one call.
-# native-twin: GSSimHungerLevel.refill
-func refill() -> Array[int]:
-	var out: Array[int] = []
-	var level := HungryLayoutNative.level
-	if level != null:
-		out.assign(level.refill(self))
-	return out
-
-
 ## Registers every live slot into a [GS2DGrid].
 func populate(grid: GS2DGrid) -> void:
 	for grid_id in alive_ids():
@@ -240,54 +228,6 @@ func _note_added(grid_id: int) -> void:
 		return
 
 	_added[grid_id] = true
-
-
-func _note_removed(grid_id: int) -> void:
-	if _added.erase(grid_id):
-		return
-
-	_removed[grid_id] = true
-
-
-func has_delta() -> bool:
-	return not _added.is_empty() or not _removed.is_empty()
-
-
-## Takes the accumulated change and clears it. Authority side, once per snapshot.
-func drain_delta() -> Dictionary:
-	var added := _added.keys()
-	var removed := _removed.keys()
-	added.sort()
-	removed.sort()
-
-	_added.clear()
-	_removed.clear()
-
-	return {"added": added, "removed": removed}
-
-
-## Applies a delta. Receiving side.
-##
-## Planted slots arrive with their position; the other three arrive as a bare index and
-## are placed from the seed. A planted id whose position is missing is dropped rather
-## than placed at the origin, because a crumb at (0,0) that nobody can eat is a bug that
-## looks like a rendering glitch.
-## The planted rows for a set of grid ids, so a delta can carry their positions.
-func planted_rows(grid_ids: Array) -> Dictionary:
-	var out: Dictionary = {}
-
-	for entry in grid_ids:
-		var grid_id := int(entry)
-
-		if kind_of(grid_id) != Kind.PLANTED:
-			continue
-
-		var row: Variant = _planted.get(index_of(grid_id))
-
-		if row is Dictionary:
-			out[grid_id] = row
-
-	return out
 
 
 func seed_value() -> int:

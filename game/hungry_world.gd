@@ -127,7 +127,6 @@ var _registered_name: StringName = &""
 var _native_tick := HungryWorldNative.new()
 ## Who eats whom.
 var _feast: RefCounted = GSNativeHooks.make(&"GSSimHungerFeast", "monsters do not eat each other")
-var _one: Array[HungryMonster] = [null]
 ## Every monster's mass as [method _sync_flags] left it, in order; empty when the script did it.
 var _masses := PackedFloat64Array()
 
@@ -434,26 +433,12 @@ func wedged_depth(piece: HungryPiece, mass: float = -1.0) -> float:
 		piece.radius() if mass < 0.0 else tunables.mass_rules.radius_for(mass))
 
 
-## `cap`: the most of [param wanted] the piece can have and still fit where it stands, or its
-## mass now if it is already wedged. Bisected, because growth is continuous and a piece in a
-## room is not.
-func _mass_that_fits(piece: HungryPiece, wanted: float) -> float:
-	return _native_tick.mass_that_fits(self, piece, wanted)
-
-
 ## Where the player is pointing, in world units.
 static func pointer_of(monster: HungryMonster, command: GS2DCommand) -> Vector2:
 	if monster == null or command == null:
 		return Vector2.ZERO
 
 	return monster.centre() + command.aim * command.reach
-
-
-## Moves one monster's pieces and pushes them apart. The spec of gs-sim's `GSSimHunger.roam`.
-# native-twin: GSSimHunger.roam_all
-func _roam(monster: HungryMonster, _command: GS2DCommand, _delta: float) -> void:
-	_one[0] = monster
-	_native_tick.roam_all(self, _one, _tick, is_authority)
 
 
 ## Whether [param player_id] may be eaten, burst, hit or hunted now. False only while their
@@ -498,38 +483,8 @@ func _sorted_piece_ids() -> Array[int]:
 	return out
 
 
-## Halves every eligible piece and throws one half along the aim.
-## Takes back every slot that landed inside the level's own geometry.
-func _cull_blocked(ids: Array[int]) -> Array[int]:
-	if layout == null or layout.is_empty() or not is_authority or HungryWorldNative.LayoutNative.level == null:
-		return ids
-
-	var kept: Array[int] = []
-
-	var answers := _native_tick.blocked(self, ids)
-	for i in ids.size():
-		if answers[i] == 1:
-			field.take(ids[i])
-		else:
-			kept.append(ids[i])
-
-	return kept
-
-
 func _on_respawn_due(key: String, _spawn: GSSpawnPoint, _tick_value: int) -> void:
 	spawn(int(key))
-
-
-## Everything a player should be told about: pieces and food in their view.
-func interest_for(player_id: int, limit: int = 420) -> Array[int]:
-	var monster := monster_for(player_id)
-	if monster == null or not monster.alive:
-		return []
-	return _native_tick.interest(self, monster, 95.0, limit)
-
-
-func leaderboard(count: int = 10) -> Array[HungryMonster]:
-	return _native_tick.leaders(monsters(), count)
 
 
 func current_tick() -> int:
