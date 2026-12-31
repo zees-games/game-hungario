@@ -310,7 +310,7 @@ func _build_presentation() -> void:
 	# The platform's settings and console first: the presentation binds audio and effects to
 	# the document it builds and adds this game's commands to the console it builds.
 	platform.settings = HungrySettings.new()
-	platform.busy_fn = func() -> bool: return presentation != null and presentation.swallows_input()
+	platform.busy_fn = Callable(self, &"typing")
 	platform.board_snapshot_fn = HungryMenus.solo_snapshot
 	# M: the seven modes. Solo a choice starts that mode now; connected the server decides, by
 	# the owner's `sv_map_menu_flag`, and anybody without it gets a vote instead.
