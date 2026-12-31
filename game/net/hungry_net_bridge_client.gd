@@ -60,106 +60,6 @@ func player_of_peer(peer_id: int) -> int:
 	return 0
 
 
-func _on_event(message: GSNetMessage) -> void:
-	var event := message as HungryEvent
-
-	if event == null or world == null:
-		return
-
-	var reader := event.reader()
-
-	match event.kind:
-		HungryEvents.Kind.HELLO:
-			_apply_hello(reader)
-
-		HungryEvents.Kind.JOIN:
-			_apply_join(reader)
-
-		HungryEvents.Kind.LEAVE:
-			var player_id := HungryEvents.read_player(reader)
-			world.remove_player(player_id)
-			roster_changed.emit(player_id)
-
-		HungryEvents.Kind.CHAT:
-			var wire := HungryEvents.read_chat(reader)
-
-			if bool(wire["ok"]):
-				chat_received.emit(wire)
-
-		HungryEvents.Kind.HUNTER:
-			var hunter := HungryEvents.read_hunter(reader)
-
-			if bool(hunter["ok"]):
-				hunter_received.emit(hunter)
-
-		HungryEvents.Kind.HAZARD:
-			var hazard := HungryEvents.read_hazard(reader)
-
-			if bool(hazard["ok"]):
-				hazard_received.emit(hazard)
-
-		HungryEvents.Kind.PROGRESS:
-			var earned := HungryEvents.read_progress(reader)
-
-			if bool(earned["ok"]):
-				progress_received.emit(earned)
-
-		HungryEvents.Kind.VOTE:
-			var voted := HungryEvents.read_vote_cue(reader)
-
-			if bool(voted["ok"]):
-				vote_cue_received.emit(voted)
-
-		_:
-			_on_event_world(event.kind, reader)
-
-func _on_event_world(kind: int, reader: GSNetReader) -> void:
-	match kind:
-		HungryEvents.Kind.SPAWN:
-			_apply_spawn(reader)
-
-		HungryEvents.Kind.DESPAWN:
-			_apply_despawn(reader)
-
-		HungryEvents.Kind.FIELD:
-			var delta := HungryEvents.read_field(reader)
-			if bool(delta["ok"]):
-				world.apply_field_delta(
-					delta["added"], delta["removed"], delta["planted"]
-				)
-
-		HungryEvents.Kind.FIELD_RESET:
-			world.adopt_field_seed(reader.read_varint())
-
-		HungryEvents.Kind.THROW:
-			_apply_throw(reader)
-
-		HungryEvents.Kind.IMPACT:
-			_apply_impact(reader)
-
-		HungryEvents.Kind.BURST:
-			var pair := HungryEvents.read_pair(reader)
-			if bool(pair["ok"]):
-				cue.emit(kind, pair)
-
-		HungryEvents.Kind.DIED:
-			var died := HungryEvents.read_died(reader)
-			if bool(died["ok"]):
-				cue.emit(kind, died)
-
-		HungryEvents.Kind.BOARD:
-			board = HungryEvents.read_board(reader)
-			cue.emit(kind, {"rows": board})
-
-		HungryEvents.Kind.CARRY:
-			var monster := local_monster()
-			var carried := HungryEvents.read_carry(reader)
-			if monster != null:
-				monster.carried.clear()
-				for item in carried:
-					monster.carried.append(item)
-			cue.emit(kind, {"carried": carried})
-
 func _apply_hello(reader: GSNetReader) -> void:
 	var hello := HungryEvents.read_hello(reader)
 
@@ -272,33 +172,6 @@ func _apply_despawn(reader: GSNetReader) -> void:
 
 	world.forget_piece(piece_id)
 
-func _apply_throw(reader: GSNetReader) -> void:
-	var row := HungryEvents.read_throw(reader)
-
-	if not bool(row["ok"]):
-		return
-
-	var shot := HungryProjectile.make(
-		int(row["id"]),
-		int(row["thrower"]),
-		HungryContent.ITEM_IDS[int(row["item_index"])],
-		row["origin"],
-		row["direction"],
-		int(row["tick"])
-	)
-
-	world.adopt_projectile(shot)
-	cue.emit(HungryEvents.Kind.THROW, {"shot": shot})
-
-func _apply_impact(reader: GSNetReader) -> void:
-	var row := HungryEvents.read_impact(reader)
-
-	if not bool(row["ok"]):
-		return
-
-	world.drop_projectile(int(row["id"]))
-	cue.emit(HungryEvents.Kind.IMPACT, row)
-
 ## A monster a client has been told about but does not have yet.
 ## Joins and spawns are independent messages, so a mid-round join or reconnect can deliver the piece
 ## first; a placeholder is cheaper than dropping it, and the next JOIN fills the name in.
@@ -336,56 +209,6 @@ func publish_loadout(loadout: GSLoadout) -> void:
 			HungryEvents.Ask.LOADOUT, HungryEvents.write_loadout(loadout)
 		),
 		0
-	)
-
-## One chat line to one peer. Server side; what [member GSChatRouter.send_fn] points at.
-## Peer by peer, never a broadcast: the router has already worked out who may hear it.
-func send_chat(peer_id: int, wire: Dictionary) -> void:
-	_tell(peer_id, HungryEvents.Kind.CHAT, HungryEvents.write_chat(wire))
-
-## A hunter's state, to everybody who can receive one. Server side.
-func broadcast_hunter(
-	hunter_id: int, kind_index: int, at: Vector2, radius: float, alive: bool
-) -> void:
-	_broadcast(
-		HungryEvents.Kind.HUNTER,
-		HungryEvents.write_hunter(hunter_id, kind_index, at, radius, alive)
-	)
-
-## A hunter's state, to one peer. Server side, for somebody who has just joined.
-func send_hunter(
-	peer_id: int, hunter_id: int, kind_index: int, at: Vector2, radius: float, alive: bool
-) -> void:
-	_tell(
-		peer_id,
-		HungryEvents.Kind.HUNTER,
-		HungryEvents.write_hunter(hunter_id, kind_index, at, radius, alive)
-	)
-
-func broadcast_hazard(
-	place_id: int, kind_index: int, at: Vector2, present: bool
-) -> void:
-	_broadcast(
-		HungryEvents.Kind.HAZARD,
-		HungryEvents.write_hazard(place_id, kind_index, at, present)
-	)
-
-func send_hazard(
-	peer_id: int, place_id: int, kind_index: int, at: Vector2, present: bool
-) -> void:
-	_tell(
-		peer_id,
-		HungryEvents.Kind.HAZARD,
-		HungryEvents.write_hazard(place_id, kind_index, at, present)
-	)
-
-## Something somebody earned, to everybody. Server side.
-func broadcast_progress(
-	player_id: int, id: StringName, title: String, value: int
-) -> void:
-	_broadcast(
-		HungryEvents.Kind.PROGRESS,
-		HungryEvents.write_progress(player_id, id, title, value)
 	)
 
 ## Client side: say something.

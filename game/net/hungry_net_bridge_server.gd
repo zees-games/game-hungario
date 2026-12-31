@@ -118,52 +118,6 @@ func _announce(monster: HungryMonster) -> void:
 func _on_field_changed() -> void:
 	_field_dirty = true
 
-func _on_projectile_thrown(shot: HungryProjectile) -> void:
-	_broadcast(HungryEvents.Kind.THROW, HungryEvents.write_throw(shot))
-	send_carry(shot.thrower_id)
-
-func _on_projectile_impact(
-	shot: HungryProjectile,
-	at: Vector2,
-	hit_player: int
-) -> void:
-	_broadcast(
-		HungryEvents.Kind.IMPACT, HungryEvents.write_impact(shot.id, at, hit_player)
-	)
-
-func _on_monster_burst(player_id: int, by_player: int, count: int) -> void:
-	_broadcast(
-		HungryEvents.Kind.BURST, HungryEvents.write_pair(player_id, by_player, count)
-	)
-
-func _on_player_died(player_id: int, killer_id: int) -> void:
-	var monster := world.monster_for(player_id) if world != null else null
-	_broadcast(
-		HungryEvents.Kind.DIED,
-		HungryEvents.write_died(player_id, killer_id, monster.death if monster != null else null)
-	)
-
-## What a player is carrying, sent only to that player.
-## Owner-only because an opponent knowing you are out of peppers is an advantage, and data never
-## sent cannot be read out of a modified client.
-func _on_item_taken(player_id: int, _grid_id: int, _item: StringName) -> void:
-	send_carry(player_id)
-
-## The mode vote's cue or countdown second, to every ready peer. Server side.
-func broadcast_vote_cue(cue: StringName, seconds_left: int, runoff: bool) -> void:
-	_broadcast(
-		HungryEvents.Kind.VOTE, HungryEvents.write_vote_cue(String(cue), seconds_left, runoff)
-	)
-
-func send_carry(player_id: int) -> void:
-	var monster := world.monster_for(player_id)
-	var peer_id := peer_for_player(player_id)
-
-	if monster == null or peer_id == 0:
-		return
-
-	_tell(peer_id, HungryEvents.Kind.CARRY, HungryEvents.write_carry(monster.carried))
-
 func _on_match_state_changed(_from: GSMatch.State, to: GSMatch.State) -> void:
 	if to != GSMatch.State.LIVE:
 		return

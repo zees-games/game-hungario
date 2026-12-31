@@ -1,6 +1,9 @@
 extends GSSimHungryNet
 
 const _io_result := GSResult
+const Death := GSPlayerDeath
+const CHAT_KINDS := GSChatMessage.KIND_NAMES
+const Reader := GSNetReader
 
 var net: GSNetManager = null
 var link: Node = null
