@@ -1570,45 +1570,6 @@ static func _fill(free: PackedByteArray, columns: int, rows: int, start: int, di
 
 
 
-## Pushes one moving circle out of anything it is inside, and takes the velocity with it.
-func depth_in_rocks(at: Vector2, radius: float) -> float:
-	var deepest := 0.0
-	for block in blocks:
-		var depth := block.z + radius - at.distance_to(Vector2(block.x, block.y))
-		deepest = maxf(deepest, depth)
-	return deepest
-
-
-func resolve_circle(state: GS2DState, radius: float) -> bool:
-	if state == null or blocks.is_empty():
-		return false
-
-	var moved := false
-
-	for block in blocks:
-		var at := Vector2(block.x, block.y)
-		var clearance := block.z + radius
-		var away := state.position - at
-		var distance := away.length()
-
-		if distance >= clearance:
-			continue
-
-		# Dead centre is unreachable in play and reachable by a spawn, a teleport or a
-		# test. A fixed direction is arbitrary and correct; the alternative is a NaN
-		# normal and a piece at infinity.
-		var normal := away / distance if distance > 0.001 else Vector2.RIGHT
-		state.position = at + normal * clearance
-		moved = true
-
-		var into := state.velocity.dot(normal)
-
-		if into < 0.0:
-			state.velocity -= normal * into
-
-	return moved
-
-
 ## A point outside everything solid, searched outward from [param at].
 func nearest_clear(at: Vector2, radius: float, bounds: Rect2) -> Vector2:
 	return LayoutNative.nearest_clear(blocks, at, radius, bounds)
