@@ -1,4 +1,4 @@
-extends Node
+extends GSSimHungryHazards
 
 const HungryPaths := preload("hungry_paths.gd")
 const HungryTuning := preload("hungry_tuning.gd")
@@ -34,6 +34,8 @@ const RESOLVE_HOOKS: PackedStringArray = ["_resolve_piece"]
 const EFFECTS: Array[StringName] = [&"block", &"burst"]
 
 var _native := HungryWorldNative.new()
+var _wire_ids := PackedStringArray()
+var _hazard_catalogue: GSPropCatalogue = null
 
 static var HAZARD_SCENE := HungryPaths.rebase("res://game/hungry_hazard_body.tscn")
 
@@ -161,6 +163,8 @@ static func id_at(index: int) -> StringName:
 # --- Lifecycle -------------------------------------------------------------
 
 func setup(p_authoritative: bool, p_world: HungryWorld) -> GSResult:
+	_wire_ids = wire_ids()
+	_hazard_catalogue = shared_catalogue()
 	authoritative = p_authoritative
 	world = p_world
 
@@ -299,44 +303,6 @@ func clear_all() -> int:
 	return spawner.clear_all() if authoritative else 0
 
 
-func _on_removed(instance: GSPropInstance, _reason: StringName) -> void:
-	var place_id := int(_place_of_instance.get(instance.instance_id, 0))
-
-	if place_id == 0:
-		return
-
-	_place_of_instance.erase(instance.instance_id)
-	_instance_of_place.erase(place_id)
-	_placements.erase(place_id)
-	_on_placements_changed()
-
-	cleared.emit(place_id)
-
-
-# --- What a hazard does ----------------------------------------------------
-
-## Applies every hazard to everybody. Called from the world's tick, on the authority.
-##
-## [b]After movement and before eating.[/b] A rock has to stop a piece before the eat
-## check runs, or a monster pushes through it for one tick and eats somebody on the far
-## side; and a spike has to burst before eating, or a piece is swallowed on the tick it was
-## supposed to be scattered. That is the same ordering argument [HungryWorld.tick] already
-## makes about merges and projectiles.
-# native-twin: GSSimHunger.hazards
-func resolve() -> void:
-	if not authoritative or world == null or _placements.is_empty():
-		return
-
-	var monsters := world.monsters()
-	if GSNativeHooks.overridden(self, HungryHazards, RESOLVE_HOOKS, CHANNEL):
-		_on_pieces_asked(monsters)
-		return
-
-	var burst := _native.hazards(monsters, _places, _effects)
-	if not burst.is_empty():
-		_on_burst(monsters, burst)
-
-
 func _on_pieces_asked(monsters: Array[HungryMonster]) -> void:
 	for monster in monsters:
 		if monster.alive:
@@ -344,98 +310,10 @@ func _on_pieces_asked(monsters: Array[HungryMonster]) -> void:
 				_resolve_piece(monster, piece)
 
 
-func _on_burst(monsters: Array[HungryMonster], burst: PackedInt64Array) -> void:
-	for i in range(0, burst.size(), 2):
-		var id := monsters[burst[i]].id
-		# A player still behind their loading cover is not burst.
-		if world.can_be_harmed(id):
-			struck.emit(id, burst[i + 1], &"burst")
-
-
 ## An override hook, empty here: a script with this method decides for every living piece what the hazards do to it,
 ## and gs-sim's pass is not run.
 func _resolve_piece(_monster: HungryMonster, _piece: HungryPiece) -> void:
 	pass
-
-
-# --- A client's mirror -----------------------------------------------------
-
-func adopt(place_id: int, hazard_id: StringName, at: Vector2) -> void:
-	var def := shared_catalogue().get_prop(hazard_id)
-
-	if def == null:
-		GSLog.warn(CHANNEL, "the server placed a hazard this build does not know", {
-			"hazard": String(hazard_id), "place": place_id,
-		})
-		return
-
-	_placements[place_id] = {"def": def, "at": at, "owner": 0}
-	_on_placements_changed()
-	placed.emit(place_id, def, at)
-
-
-func drop(place_id: int) -> void:
-	if not _placements.has(place_id):
-		return
-
-	_placements.erase(place_id)
-	_on_placements_changed()
-	cleared.emit(place_id)
-
-
-func forget_all() -> void:
-	_placements.clear()
-	_on_placements_changed()
-
-
-# --- Reading ---------------------------------------------------------------
-
-func placements() -> Dictionary:
-	return _placements.duplicate()
-
-
-func count() -> int:
-	return _placements.size()
-
-
-func has(place_id: int) -> bool:
-	return _placements.has(place_id)
-
-
-## Everything solid, as `(x, y, radius)`.
-func obstacles() -> PackedVector3Array:
-	return _obstacles
-
-
-## Where the lures are, for a hunter to be drawn toward.
-func lures() -> PackedVector2Array:
-	var out := PackedVector2Array()
-
-	for entry in _placements.values():
-		var placement: Dictionary = entry
-
-		if effect_of(placement["def"]) == &"lure":
-			out.append(placement["at"])
-
-	return out
-
-
-func _on_placements_changed() -> void:
-	_obstacles = PackedVector3Array()
-	_places = PackedVector3Array()
-	_effects = PackedInt64Array()
-
-	for placement: Dictionary in _placements.values():
-		var def: GSPropDef = placement["def"]
-		var at: Vector2 = placement["at"]
-		var circle := Vector3(at.x, at.y, radius_of(def))
-		var effect := EFFECTS.find(effect_of(def))
-		_places.push_back(circle)
-		# A lure does nothing to a player: what it does to the hunters is theirs.
-		_effects.push_back(effect)
-
-		if effect == 0:
-			_obstacles.push_back(circle)
 
 
 ## Everything the authority holds, as `[place_id, kind_index, at]` rows.

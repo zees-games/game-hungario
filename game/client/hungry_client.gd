@@ -835,33 +835,6 @@ func _suspend_input(blocked: bool) -> void:
 		sampler.suspended = blocked
 
 
-func _on_hunter(state: Dictionary) -> void:
-	if hunters == null:
-		return
-
-	hunters.adopt(
-		int(state["hunter_id"]),
-		HungryHunters.id_at(int(state["kind_index"])),
-		state["position"],
-		float(state["radius"]),
-		bool(state["alive"])
-	)
-
-
-func _on_hazard(state: Dictionary) -> void:
-	if hazards == null:
-		return
-
-	if bool(state["present"]):
-		hazards.adopt(
-			int(state["place_id"]),
-			HungryHazards.id_at(int(state["kind_index"])),
-			state["position"]
-		)
-	else:
-		hazards.drop(int(state["place_id"]))
-
-
 ## The mode vote's cue and countdown. The ballot itself arrives as chat in the feed; this
 ## is what chat cannot carry.
 func _on_vote_cue(info: Dictionary) -> void:

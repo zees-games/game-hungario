@@ -1,4 +1,4 @@
-extends RefCounted
+extends GSSimHungryProjectile
 
 const HungryContent := preload("hungry_content.gd")
 const HungryProjectile := preload("hungry_projectile.gd")
@@ -55,20 +55,6 @@ static func make(
 		else Vector2.RIGHT
 	shot.spawn_tick = tick
 	return shot
-
-
-## How far it has travelled by [param tick].
-func distance_at(tick: int, tick_rate: int) -> float:
-	var elapsed := maxi(0, tick - spawn_tick)
-	return HungryContent.THROW_SPEED * float(elapsed) / float(maxi(1, tick_rate))
-
-
-func position_at(tick: int, tick_rate: int) -> Vector2:
-	return origin + direction * distance_at(tick, tick_rate)
-
-
-func expired(tick: int, tick_rate: int) -> bool:
-	return distance_at(tick, tick_rate) >= HungryContent.THROW_RANGE
 
 
 func describe() -> Dictionary:
