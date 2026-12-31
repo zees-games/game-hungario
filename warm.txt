@@ -295,7 +295,6 @@ addons/gs_net/gs_net_manager_ack.gd
 addons/gs_net/gs_net_manager_receive.gd
 addons/gs_net/gs_net_manager_send.gd
 addons/gs_net/gs_net_manager_state.gd
-addons/gs_net/gs_net_manager_wire.gd
 addons/gs_net/interest/gs_net_interest.gd
 addons/gs_net/interest/gs_net_interest_distance.gd
 addons/gs_net/interest/gs_net_interest_grid.gd
@@ -315,7 +314,6 @@ addons/gs_net/replication/gs_net_registry.gd
 addons/gs_net/replication/gs_net_sim_codec.gd
 addons/gs_net/replication/gs_net_spawner.gd
 addons/gs_net/replication/gs_net_var.gd
-addons/gs_net/snapshot/gs_net_interp_track.gd
 addons/gs_net/snapshot/gs_net_interpolator.gd
 addons/gs_net/snapshot/gs_net_snapshot_batch.gd
 addons/gs_net/stats/gs_net_stats.gd
@@ -343,9 +341,7 @@ addons/gs_npc_ai_director/core/gs_npc_director_difficulty.gd
 addons/gs_npc_ai_director/core/gs_npc_director_flow.gd
 addons/gs_npc_ai_director/core/gs_npc_director_grace.gd
 addons/gs_npc_ai_director/core/gs_npc_director_rules.gd
-addons/gs_npc_ai_director/core/gs_npc_director_skill.gd
 addons/gs_npc_ai_director/core/gs_npc_director_specials.gd
-addons/gs_npc_ai_director/core/gs_npc_director_stress.gd
 addons/gs_npc_ai_director/runtime/gs_npc_director.gd
 addons/gs_npc_ai_director/runtime/gs_npc_director_inputs.gd
 addons/gs_physics/core/gs_physics_layer.gd
