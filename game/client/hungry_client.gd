@@ -225,12 +225,8 @@ func _build_client_services() -> void:
 
 	voice = HungryVoice.new()
 	voice.name = "Voice"
-	voice.send_fn = func(bytes: PackedByteArray) -> void:
-		if bridge != null and bridge.link != null:
-			# Passed as 1 rather than 0: the peer is ignored on a client, and in this
-			# family zero has meant "everybody" often enough to be worth never writing by
-			# accident.
-			bridge.link.send_voice(1, bytes)
+	voice.bridge = bridge
+	voice.send_fn = voice._send_frame
 	add_child(voice)
 
 	voice.setup(not GSPlatform.is_headless())

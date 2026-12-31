@@ -1,4 +1,4 @@
-extends Node
+extends GSSimGameServices
 
 const HungryNetBridge := preload("net/hungry_net_bridge.gd")
 const HungryChatRelay := preload("hungry_chat_relay.gd")
@@ -353,9 +353,7 @@ static func voice_config() -> GSVoiceConfig:
 	return config
 
 
-func _send_voice(peer_id: int, payload: PackedByteArray) -> void:
-	if bridge != null and bridge.link != null:
-		bridge.link.send_voice(peer_id, payload)
+
 
 
 

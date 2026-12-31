@@ -1,4 +1,4 @@
-extends Node
+extends GSSimGameVoiceClient
 
 const HungryServices := preload("../hungry_services.gd")
 
@@ -34,6 +34,8 @@ var available: bool = false
 var unavailable_reason: String = ""
 var manager: GSVoiceManager = null
 var send_fn: Callable = Callable()
+var _voice_log: Script = GSLog
+var bridge: Object = null
 
 ## Whether playback goes into a buffer instead of an audio device.
 ##
@@ -95,64 +97,6 @@ func setup(enable_capture: bool = true) -> GSResult:
 	return GSResult.success(enable_capture)
 
 
-## The talk key. Edge triggered on both edges, and the release is the one that matters.
-func handle_event(event: InputEvent) -> bool:
-	if not (event is InputEventKey) or event.is_echo():
-		return false
-
-	if not event.is_action(GSVoiceManager.TALK_ACTION):
-		return false
-
-	set_talking(event.is_pressed())
-	return true
-
-
-func set_talking(pressed: bool) -> void:
-	if manager == null or not available or _talking == pressed:
-		return
-
-	var started := manager.update_talk(pressed)
-
-	if pressed and not started.ok:
-		available = false
-		unavailable_reason = started.error.message
-		GSLog.info(CHANNEL, "no microphone; listening only", {"why": unavailable_reason})
-		return
-
-	_talking = pressed and manager.server_enabled
-	talking_changed.emit(_talking)
-
-
-## Everything goes quiet: a screen took the keyboard, the window lost focus, the client
-## disconnected. Called from every one of those, because the key-up will not arrive.
-func release() -> void:
-	set_talking(false)
-
-
-func is_talking() -> bool:
-	return _talking
-
-
-func receive(payload: PackedByteArray) -> void:
-	if manager != null:
-		manager.receive(payload)
-
-
-func active_speakers() -> PackedInt64Array:
-	return manager.active_speakers() if manager != null else PackedInt64Array()
-
-
-## Stops hearing somebody, on this machine only.
-##
-## [b]A local mute, deliberately not a request to the server.[/b] "I do not want to hear
-## this person" is a client's business; "this person may not speak" is a moderator's and is
-## gs-moderation's — a client asking a server to stop sending somebody's voice to
-## everybody is not muting anybody.
-func set_local_mute(speaker: int, muted: bool) -> void:
-	if manager != null:
-		manager.set_local_mute(speaker, muted)
-
-
 func _make_buffer_sink(speaker: int) -> GSVoiceSink:
 	var sink := GSVoiceSinkBuffer.new()
 	_buffers[speaker] = sink
@@ -166,15 +110,6 @@ func _make_buffer_sink(speaker: int) -> GSVoiceSink:
 func heard_rms(speaker: int) -> float:
 	var sink: Variant = _buffers.get(speaker)
 	return (sink as GSVoiceSinkBuffer).rms() if sink is GSVoiceSinkBuffer else 0.0
-
-
-func _send(bytes: PackedByteArray) -> void:
-	if send_fn.is_valid():
-		send_fn.call(bytes)
-
-
-func _on_speaker_changed(speaker: int, speaking: bool) -> void:
-	speaker_changed.emit(speaker, speaking)
 
 
 func describe_lines() -> PackedStringArray:
