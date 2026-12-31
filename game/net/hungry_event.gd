@@ -20,6 +20,7 @@ const NAME := &"hungry.event"
 
 ## Bits the kind occupies. Thirty-two kinds is well past what this game will ever have,
 ## and the spare bits cost nothing next to the body.
+const _kind_limit := HungryEvents.Kind.size()
 const KIND_BITS := 5
 
 ## Largest body accepted. A full field resynchronisation is the biggest thing that
@@ -45,25 +46,6 @@ func _init(p_kind: int = 0, p_body: PackedByteArray = PackedByteArray()) -> void
 
 func _type_name() -> StringName:
 	return NAME
-
-
-func _write(writer: GSNetWriter) -> void:
-	writer.write_uint(kind, KIND_BITS)
-	writer.write_bytes(body)
-
-
-func _read(reader: GSNetReader) -> void:
-	kind = reader.read_uint(KIND_BITS)
-	body = reader.read_bytes(MAX_BODY)
-
-
-func _validate() -> GSResult:
-	if kind < 0 or kind >= HungryEvents.Kind.size():
-		return GSResult.fail(
-			GSError.CODE_INVALID, "Unknown event kind %d." % kind
-		)
-
-	return GSResult.success(true)
 
 
 ## Whether every [enum HungryEvents.Kind] fits in [constant KIND_BITS]. What a check reads: the writer

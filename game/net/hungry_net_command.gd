@@ -26,35 +26,12 @@ const MAX_REACH := 1200.0
 var command: GS2DCommand = GS2DCommand.new()
 
 
-func _write(writer: GSNetWriter) -> void:
-	command.write(writer, MAX_REACH)
-
-
-## [method _read] as rows of kind, bits, min and max ([code]GSNetReader.Field[/code] by number), so gs-sim reads a packet's commands in one call.
-## Change it with [method _write]: a debug build says so when the two differ.
 func _wire_layout() -> PackedFloat64Array:
-	# Empty with an older gs-2d: _read reads.
-	return command.call(&"wire_layout", MAX_REACH) if command.has_method(&"wire_layout") else PackedFloat64Array()  # perf-lint: allow dynamic_call once per script, an older addon lacks it
+	return stock_layout()
 
 
 func _wire_names() -> PackedStringArray:
-	return command.call(&"wire_names", "command") if command.has_method(&"wire_names") else PackedStringArray()  # perf-lint: allow dynamic_call once per script, an older addon lacks it
-
-
-func _read(reader: GSNetReader) -> void:
-	command = GS2DCommand.new()
-	command.read(reader, MAX_REACH)
-
-
-## Clamps what a client could exaggerate.
-##
-## [b]Not optional, and not redundant with quantisation.[/b] Quantisation bounds each
-## field on its own; it cannot bound the relationship between them. A move vector of
-## (1, 1) is two legal components and a length of 1.41, and [member GS2DCommand.reach]
-## doubles as the speed multiplier in pointer mode — which makes it the single most
-## attractive field in this whole protocol to inflate.
-func _sanitise() -> void:
-	command.sanitise(MAX_REACH)
+	return stock_names()
 
 
 ## Whether two inputs are identical, so a player holding still costs less.
