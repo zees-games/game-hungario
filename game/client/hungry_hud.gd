@@ -93,7 +93,7 @@ const VOTE_LAST_MSEC := 1000
 
 
 ## Everybody's position on one small rectangle.
-class Minimap extends Control:
+class Minimap extends GSSimHungryMinimap:
 	var world: HungryWorld = null
 	var player_id: int = 0
 
@@ -103,72 +103,6 @@ class Minimap extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(180.0, 180.0)
-
-	func _process(_delta: float) -> void:
-		if not Engine.is_editor_hint():
-			queue_redraw()
-
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), background)
-		draw_rect(Rect2(Vector2.ZERO, size), border, false, 1.0)
-
-		if world == null or world.arena == null:
-			return
-
-		var bounds := world.arena.bounds
-
-		# Fruit, and only fruit. There are ten of them in a world of eleven hundred pieces
-		# of food, they are worth going out of your way for, and ten dots is ten dots.
-		for index in world.field.fruit.alive_indices_view():
-			var grid_id := HungryField.FRUIT_ID_BASE + index
-			var at := world.field.position_of(grid_id)
-			var local := Vector2(
-				(at.x - bounds.position.x) / bounds.size.x,
-				(at.y - bounds.position.y) / bounds.size.y
-			) * size
-
-			draw_circle(
-				local, 2.0,
-				HungryContent.FRUIT_COLOURS[int(world.field.fruit_kind_of(grid_id))]
-			)
-
-		for monster in world.monsters():
-			if not monster.alive:
-				continue
-
-			var at := monster.centre()
-			var local := Vector2(
-				(at.x - bounds.position.x) / bounds.size.x,
-				(at.y - bounds.position.y) / bounds.size.y
-			) * size
-
-			var dot := maxf(2.0, sqrt(monster.mass()) * 0.11)
-			var colour := monster.colour
-
-			if monster.id == player_id:
-				colour = Color.WHITE
-				dot = maxf(dot, 3.5)
-
-			draw_circle(local, dot, colour)
-
-			# An administrator's beacon, on the minimap as well as in the arena: the map is
-			# where a player looks to find somebody, which is the beacon's whole job. A
-			# ring that grows once a second, in the beacon's own colour.
-			if monster.beacon:
-				var t := fmod(Time.get_ticks_msec() / 1000.0, HungryBeacon.PERIOD_SEC) \
-					/ HungryBeacon.PERIOD_SEC
-				draw_arc(local, dot + 3.0 + 6.0 * t, 0.0, TAU, 20,
-					Color(HungryBeacon.COLOUR, 1.0 - 0.7 * t), 2.0)
-
-			# A split monster is drawn as a ring around its centroid, so a player can see
-			# at a glance that the thing chasing them is in pieces.
-			if monster.piece_count() > 1:
-				draw_arc(
-					local,
-					clampf(monster.spread_radius() / bounds.size.x * size.x, 3.0, 40.0),
-					0.0, TAU, 20, Color(colour.r, colour.g, colour.b, 0.5), 1.0
-				)
-
 
 func build(p_world: HungryWorld, p_bridge: HungryNetBridge, p_player_id: int) -> void:
 	world = p_world
@@ -222,13 +156,8 @@ func _build_stats() -> void:
 	mass_bar.offset_bottom = -40.0
 	mass_bar.ease_sec = 0.25
 	add_child(mass_bar)
-	mass_bar.bind(func() -> Variant:
-		var monster := _me()
-		return monster.mass() if monster != null else 0.0
-	)
-	mass_bar.max_source = func() -> Variant:
-		return world.preset.win_mass if world != null and world.preset != null \
-			else HungryContent.WIN_MASS
+	mass_bar.bind(_mass_value)
+	mass_bar.max_source = _mass_limit
 
 	mass_label = Label.new()
 	mass_label.name = "MassText"
@@ -341,16 +270,13 @@ func follow(p_player_id: int) -> void:
 		minimap.player_id = p_player_id
 
 
-func _me() -> HungryMonster:
-	return world.monster_for(player_id) if world != null else null
+func _mass_value() -> float:
+	var monster := world.monster_for(player_id) if world != null else null
+	return monster.mass() if monster != null else 0.0
 
 
-func _watched() -> HungryMonster:
-	if not watching_source.is_valid():
-		return null
-
-	var value: Variant = watching_source.call()
-	return value as HungryMonster if value is HungryMonster else null
+func _mass_limit() -> float:
+	return world.preset.win_mass if world != null and world.preset != null else HungryContent.WIN_MASS
 
 
 ## The opening hints, with the keys as they are bound now (the table the Controls page rebinds).
@@ -501,133 +427,9 @@ static func _top_and_me(rows: Array[Dictionary], room: int) -> Array[Dictionary]
 
 
 
-## Everything drawn over this HUD by somebody else — the shell's ballot panels — as one
-## rect in this HUD's own coordinates, or an empty rect when nothing is. See [member _board_room].
-func covered_rect() -> Rect2:
-	return GSHudPiece.covered_rect(self)
-
-
-## Shrinks the board to the rows that fit above whatever covers its corner, and gives it the
-## corner back when that goes. Every frame: one group lookup, and a rebuild only on a change.
-func make_room() -> void:
-	if leaderboard == null:
-		return
-
-	var home := Rect2(
-		Vector2(size.x + BOARD_LEFT, BOARD_TOP),
-		Vector2(BOARD_RIGHT - BOARD_LEFT, BOARD_BOTTOM - BOARD_TOP)
-	)
-	var cover := covered_rect()
-	var room := -1
-
-	if cover.has_area() and cover.intersects(home):
-		var row := _board_row_height()
-		var above := cover.position.y - BOARD_GAP - BOARD_TOP
-		room = clampi(int(floor((above + row.y) / (row.x + row.y))), 0, BOARD_ROWS)
-
-	if room == _board_room:
-		return
-
-	_board_room = room
-	leaderboard.show_header = room < 0
-	leaderboard.max_rows = BOARD_ROWS if room < 0 else room
-	leaderboard.visible = room != 0
-	leaderboard.offset_bottom = BOARD_BOTTOM if room < 0 else maxf(cover.position.y - BOARD_GAP, BOARD_TOP)
-	refresh_leaderboard()
-
-
 ## Rows the board shows while shrunk, or -1 when it has its corner. For a check and a bug report.
 func board_room() -> int:
 	return _board_room
-
-
-## A row's height and the gap between rows, measured from the board's own first row
-## (gs-ui keeps its rows container named `Grid` for exactly this kind of reader), so a theme
-## or an interface scale that changes the font changes how many rows fit.
-func _board_row_height() -> Vector2:
-	var grid := leaderboard.get_node_or_null(^"Grid") as Container
-
-	if grid != null and grid.get_child_count() > 0:
-		var first := grid.get_child(0) as Control
-
-		if first != null:
-			var height := first.get_combined_minimum_size().y
-
-			if height > 0.0:
-				return Vector2(height, float(grid.get_theme_constant(&"separation")))
-
-	return Vector2(26.0, 4.0)
-
-
-func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or world == null:
-		return
-
-	present_blind(delta)
-	make_room()
-	_refresh_clock()
-	_refresh_vote()
-	_refresh_carry()
-	_refresh_mass()
-	_refresh_status()
-
-
-## Fades [member blind_overlay] toward whether this player is blinded.
-func present_blind(delta: float) -> void:
-	if blind_overlay == null:
-		return
-
-	var me := _me()
-	var want := 1.0 if me != null and me.blinded else 0.0
-	blind_overlay.modulate.a = move_toward(
-		blind_overlay.modulate.a, want, maxf(delta, 0.0) / BLIND_FADE_SEC
-	)
-	blind_overlay.visible = blind_overlay.modulate.a > 0.0
-
-	if blind_overlay.visible and is_inside_tree():
-		# The whole viewport, in this HUD's own coordinates — whatever the safe area and
-		# the interface scale did to where this HUD starts.
-		var inverse := get_global_transform().affine_inverse()
-		blind_overlay.position = inverse * Vector2.ZERO
-		blind_overlay.size = inverse.basis_xform(get_viewport_rect().size)
-
-
-func _refresh_clock() -> void:
-	if strip == null:
-		return
-
-	var behaviour := bridge.match_behaviour() if bridge != null else null
-	var remaining := -1.0
-	var state := ""
-
-	if behaviour != null:
-		remaining = behaviour.seconds_remaining(
-			world.current_tick(), world.tick_rate
-		)
-		state = behaviour.state_name()
-	elif world.match_node != null:
-		remaining = world.match_node.seconds_remaining()
-		state = String(GSMatch.State.keys()[world.match_node.state])
-
-	if remaining < 0.0:
-		# No time to count (warmup, between rounds): no plate, the state's words under it.
-		strip.show_clock("", false, state.capitalize())
-	else:
-		strip.show_clock(GSScoreStrip.clock_text(remaining), remaining <= LOW_CLOCK_SEC)
-
-
-func _refresh_vote() -> void:
-	if vote_label != null and vote_label.text != "" and Time.get_ticks_msec() > _vote_until_msec:
-		vote_label.text = ""
-
-
-func _refresh_mass() -> void:
-	if mass_label == null:
-		return
-
-	var monster := _me()
-	# Not lagged like the bar: the number is the current value (GSStatBar's rule).
-	mass_label.text = "%d mass" % int(monster.mass() if monster != null else 0.0)
 
 
 ## This game's accent over the theme the player picked: gold as the pieces' highlight, a light edge on their plates.
@@ -655,57 +457,6 @@ static func accent_theme() -> Theme:
 	var out := piece_theme()
 	out.set_constant(&"outline_size", &"Label", TEXT_OUTLINE)
 	return out
-
-
-func _refresh_carry() -> void:
-	if carry_label == null:
-		return
-
-	var monster := _me()
-
-	if monster == null or monster.carried.is_empty():
-		carry_label.text = "carrying nothing"
-
-		if touch != null:
-			touch.show_carried(PackedStringArray())
-
-		return
-
-	var names := monster.carried_names()
-	carry_label.text = "carrying  " + "  ".join(names)
-
-	if touch != null:
-		touch.show_carried(names)
-
-
-func _refresh_status() -> void:
-	if status_label == null:
-		return
-
-	var monster := _me()
-
-	if monster == null:
-		status_label.text = "joining…"
-		return
-
-	if not monster.alive:
-		# Who they are watching, because a dead player staring at somebody else's monster
-		# with no explanation reasonably concludes the game has broken.
-		var watched := _watched()
-
-		status_label.text = (
-			"eaten — watching %s" % watched.display_name
-			if watched != null and watched != monster
-			else "eaten — respawning"
-		)
-		return
-
-	if monster.piece_count() > 1:
-		status_label.text = "%d pieces — let go of the mouse to gather" \
-			% monster.piece_count()
-		return
-
-	status_label.text = ""
 
 
 func describe() -> Dictionary:
