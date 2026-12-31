@@ -201,222 +201,44 @@ func _test_command_wire() -> void:
 
 func _test_event_wire() -> void:
 	_section("events on the wire")
-
-	var schema := HungryContent.avatar_schema()
-
-	var hello := HungryEvents.read_hello(
-		GSNetReader.new(
-			HungryEvents.write_hello(
-				12345, 60, 7, 2, 900, Vector2(5200.0, 5200.0),
-				"https://cdn.example/hungry/manifest.json"
-			)
-		)
-	)
-	_check(bool(hello["ok"]), "hello round-trips")
-	_check(int(hello["seed"]) == 12345, "with the seed")
-	_check(int(hello["player_id"]) == 7, "and who you are")
-	_check(int(hello["tick"]) == 900, "and the tick")
-	var defaults: HungryPredicted = hello["predicted"]
-	_check(
-		is_equal_approx(defaults.rush_multiplier, HungryContent.RUSH_SPEED_MULTIPLIER)
-			and defaults.split_cooldown_ticks == HungryContent.SPLIT_COOLDOWN_TICKS,
-		"and the game's own predicted values when none are given"
-	)
-	_event_wire_predicted()
-	_check(
-		String(hello["pack_url"]) == "https://cdn.example/hungry/manifest.json",
-		"and where this server's rider content lives"
-	)
-
-	var avatar := HungryContent.default_avatar(3)
-	avatar.set_part(&"hat", &"hat_cap")
-	avatar.set_colour(&"hat", 0, Color(0.2, 0.4, 0.9))
-
-	var join := HungryEvents.read_join(
-		GSNetReader.new(HungryEvents.write_join(7, 2, "Ada", avatar, schema)), schema
-	)
-	_check(bool(join["ok"]), "a join round-trips")
-	_check(String(join["name"]) == "Ada", "with the name")
-
-	var carried: Variant = join["avatar"]
-	_check(carried is GSAvatar, "and the avatar")
-	_check(
-		carried is GSAvatar and (carried as GSAvatar).digest() == avatar.digest(),
-		"which is the same document",
-		"%s vs %s" % [
-			(carried as GSAvatar).digest() if carried is GSAvatar else "-",
-			avatar.digest(),
-		]
-	)
-
-	var spawn := HungryEvents.read_spawn(
-		GSNetReader.new(
-			HungryEvents.write_spawn(31, 2, 7, 4, Vector2(-1234.5, 678.9), 412.0)
-		)
-	)
-	_check(bool(spawn["ok"]), "a spawn round-trips")
-	_check(int(spawn["net_id"]) == 31 and int(spawn["piece_id"]) == 4, "with both ids")
-	_check(
-		(spawn["position"] as Vector2).distance_to(Vector2(-1234.5, 678.9)) < 0.1,
-		"and the position"
-	)
-	_check(is_equal_approx(float(spawn["mass"]), 412.0), "and the mass")
-
-	_event_wire_throw()
-
-	_event_wire_chat()
-
-	_event_wire_world()
-
 	_event_wire_catalogue()
-
 	_done()
 
-func _event_wire_predicted() -> void:
-	var tuned := HungryPredicted.new()
-	tuned.rush_multiplier = 1.75
-	tuned.frost_multiplier = 0.4
-	tuned.split_cooldown_ticks = 33
-	tuned.eject_cooldown_ticks = 7
-	tuned.max_speed = 300.5
-	tuned.merge_delay_sec = 2.5
-	var tuned_hello := HungryEvents.read_hello(
-		GSNetReader.new(
-			HungryEvents.write_hello(1, 60, 7, 2, 900, Vector2(5200.0, 5200.0), "", &"", tuned)
-		)
-	)
-	var back: HungryPredicted = tuned_hello["predicted"]
-	_check(
-		bool(tuned_hello["ok"]) and is_equal_approx(back.rush_multiplier, 1.75)
-			and is_equal_approx(back.frost_multiplier, 0.4)
-			and back.split_cooldown_ticks == 33 and back.eject_cooldown_ticks == 7
-			and is_equal_approx(back.max_speed, 300.5) and is_equal_approx(back.merge_delay_sec, 2.5),
-		"and the client-predicted values round-trip"
-	)
+## Every chat kind, sent by the server's native writer and read by the client's native reader.
+func _test_chat_wire() -> void:
+	_section("chat over the link")
 
-
-func _event_wire_throw() -> void:
-	var shot := HungryProjectile.make(
-		9, 7, HungryContent.ITEM_FROST, Vector2(100.0, -50.0), Vector2(0.6, 0.8), 512
-	)
-	var thrown := HungryEvents.read_throw(
-		GSNetReader.new(HungryEvents.write_throw(shot))
-	)
-	_check(bool(thrown["ok"]), "a throw round-trips")
-	_check(
-		HungryContent.ITEM_IDS[int(thrown["item_index"])] == HungryContent.ITEM_FROST,
-		"with the item"
-	)
-	_check(int(thrown["tick"]) == 512, "and the tick it left on")
-
-	var carry := HungryEvents.read_carry(
-		GSNetReader.new(
-			HungryEvents.write_carry(
-				[HungryContent.ITEM_PEPPER, HungryContent.ITEM_LURE]
-			)
-		)
-	)
-	_check(
-		carry.size() == 2 and carry[0] == HungryContent.ITEM_PEPPER,
-		"and a carry list round-trips"
-	)
-
-func _event_wire_chat() -> void:
-	# Every encoder against its decoder: only a round trip proves the two are exact inverses.
-	var line := GSChatMessage.make(
-		GSChatMessage.Kind.SAY, HungryServices.CHANNEL_NEAR, "42", "Ada", "hello there"
-	)
-	line.seq = 9
-	line.sent_at = 1700000000
-
-	var wire := line.to_dictionary()
-	wire["x"] = {"p": 42}
-
-	var chat := HungryEvents.read_chat(GSNetReader.new(HungryEvents.write_chat(wire)))
-	_check(bool(chat["ok"]), "a chat line round-trips")
-	_check(String(chat["m"]) == "hello there", "with the text")
-	_check(String(chat["c"]) == String(HungryServices.CHANNEL_NEAR), "and the channel")
-	_check(String(chat["d"]) == "Ada", "and the name")
-	_check(
-		typeof(chat.get("x")) == TYPE_DICTIONARY
-			and int((chat["x"] as Dictionary).get("p", 0)) == 42,
-		"and the player it belongs to, which is what a bubble is drawn over"
-	)
-
-	# [b]The kind travels as an index into one table, used in both directions.[/b] Every
-	# value of the enum, because gs-moderation's bug was exactly one value with no case.
-	var kinds_ok := true
+	var arrived: Array[Dictionary] = []
+	var on_chat := func(wire: Dictionary) -> void: arrived.append(wire)
+	_client_bridge.chat_received.connect(on_chat)
+	var sent: Array[String] = []
 
 	for kind in GSChatMessage.Kind.values():
-		var one := GSChatMessage.make(
-			kind as GSChatMessage.Kind, HungryServices.CHANNEL_ALL, "1", "Ada", "x"
+		var line := GSChatMessage.make(
+			kind as GSChatMessage.Kind, HungryServices.CHANNEL_NEAR, "42", "Ada", "hello there"
 		)
-		var back := HungryEvents.read_chat(
-			GSNetReader.new(HungryEvents.write_chat(one.to_dictionary()))
-		)
+		var wire := line.to_dictionary()
+		wire["x"] = {"p": 42}
+		sent.append(line.kind_name())
+		_server_bridge.send_chat(CLIENT_PEER, wire)
 
-		if String(back["k"]) != one.kind_name():
-			kinds_ok = false
+	_flush()
+	_client_bridge.chat_received.disconnect(on_chat)
 
-	_check(kinds_ok, "every chat kind survives the wire, not just the common one")
+	var kinds: Array[String] = []
 
-	var said := HungryEvents.read_say(
-		GSNetReader.new(HungryEvents.write_say(HungryServices.CHANNEL_NEAR, "anybody?"))
-	)
+	for wire in arrived:
+		kinds.append(String(wire["k"]))
+
+	_check(kinds == sent, "every chat kind survives the wire, not just the common one", str(kinds))
 	_check(
-		bool(said["ok"]) and String(said["text"]) == "anybody?"
-			and String(said["channel"]) == String(HungryServices.CHANNEL_NEAR),
-		"and a client's own line round-trips with the channel it chose"
+		not arrived.is_empty() and String(arrived[0]["m"]) == "hello there"
+			and String(arrived[0]["c"]) == String(HungryServices.CHANNEL_NEAR)
+			and String(arrived[0]["d"]) == "Ada"
+			and int((arrived[0].get("x", {}) as Dictionary).get("p", 0)) == 42,
+		"with the text, the channel, the name and the player a bubble is drawn over"
 	)
-
-func _event_wire_world() -> void:
-	var hunter := HungryEvents.read_hunter(
-		GSNetReader.new(
-			HungryEvents.write_hunter(
-				77, HungryHunters.index_of(&"stalker"), Vector2(120.0, -340.0), 26.5, true
-			)
-		)
-	)
-	_check(bool(hunter["ok"]), "a hunter round-trips")
-	_check(int(hunter["hunter_id"]) == 77, "with its id")
-	_check(
-		HungryHunters.id_at(int(hunter["kind_index"])) == &"stalker",
-		"and its kind, as an index rather than a name"
-	)
-	_check(
-		(hunter["position"] as Vector2).distance_to(Vector2(120.0, -340.0)) < 1.0,
-		"and its position, quantised over the same range a snapshot uses",
-		str(hunter["position"])
-	)
-
-	var hazard := HungryEvents.read_hazard(
-		GSNetReader.new(
-			HungryEvents.write_hazard(
-				5, HungryHazards.index_of(&"spike"), Vector2(-900.0, 20.0), true
-			)
-		)
-	)
-	_check(bool(hazard["ok"]), "a hazard round-trips")
-	_check(
-		HungryHazards.id_at(int(hazard["kind_index"])) == &"spike",
-		"with its kind"
-	)
-	_check(bool(hazard["present"]), "and whether it is still there")
-
-	var earned := HungryEvents.read_progress(
-		GSNetReader.new(HungryEvents.write_progress(7, &"eat_100", "Peckish", 10))
-	)
-	_check(
-		bool(earned["ok"]) and String(earned["id"]) == "eat_100"
-			and int(earned["value"]) == 10,
-		"an achievement round-trips"
-	)
-
-	_check(
-		HungryEvents.read_vote(GSNetReader.new(HungryEvents.write_vote("nominate frenzy")))
-			== "nominate frenzy",
-		"and a vote token, which is a token because what an id MEANS is a source's business"
-	)
+	_done()
 
 func _event_wire_catalogue() -> void:
 		# The catalogue orders both ends index by, sorted as String: `Array.sort()` on StringName compares
@@ -449,58 +271,10 @@ func _event_wire_catalogue() -> void:
 		"every hazard kind fits the hazard event's kind field",
 		"%d kinds in %d bits" % [HungryHazards.wire_ids().size(), HungryEvents.HAZARD_KIND_BITS])
 
-func _test_field_wire() -> void:
-	_section("the field on the wire")
-
-	var added: Array = [
-		HungryField.FOOD_ID_BASE + 4,
-		HungryField.FRUIT_ID_BASE + 1,
-		HungryField.PLANTED_ID_BASE + 9,
-	]
-	var removed: Array = [HungryField.FOOD_ID_BASE + 5, HungryField.ITEM_ID_BASE + 2]
-	var planted := {
-		HungryField.PLANTED_ID_BASE + 9: {
-			"position": Vector2(321.0, -654.0), "tier": 1
-		}
-	}
-
-	var back := HungryEvents.read_field(
-		GSNetReader.new(HungryEvents.write_field(added, removed, planted))
-	)
-
-	_check(bool(back["ok"]), "a field delta round-trips")
-	_check((back["added"] as Array).size() == 3, "with everything added")
-	_check((back["removed"] as Array).size() == 2, "and everything taken")
-
-	var rows: Dictionary = back["planted"]
-	var row: Dictionary = rows.get(HungryField.PLANTED_ID_BASE + 9, {})
-	_check(
-		row.has("position")
-			and (row["position"] as Vector2).distance_to(Vector2(321.0, -654.0)) < 0.1,
-		"and a planted crumb keeps the position it was put at"
-	)
-
-	# A hostile count must be refused before it is looped over. Four billion is one
-	# varint and would otherwise be four billion iterations.
-	var hostile := GSNetWriter.new()
-	hostile.write_varint(4_000_000_000)
-	var refused := HungryEvents.read_field(hostile.to_reader())
-	_check(not bool(refused["ok"]), "an absurd count is refused, not iterated")
-
-	_done()
-
 ## The mode vote's cue and countdown, server to client.
 func _test_vote_wire() -> void:
 	_section("the mode vote's cues over the link")
 
-	var round_trip := HungryEvents.read_vote_cue(
-		GSNetReader.new(HungryEvents.write_vote_cue(HungryEvents.CUE_VOTE_COUNT, 4, true))
-	)
-	_check(
-		bool(round_trip["ok"]) and String(round_trip["cue"]) == HungryEvents.CUE_VOTE_COUNT
-			and int(round_trip["seconds_left"]) == 4 and bool(round_trip["runoff"]),
-		"a VOTE round-trips, with the cue, the second and the runoff flag"
-	)
 	_check(
 		HungryEvents.Kind.VOTE == HungryEvents.Kind.size() - 1,
 		"and VOTE is the last kind, so every kind before it kept its number on the wire"

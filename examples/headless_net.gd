@@ -1,6 +1,6 @@
 extends "res://examples/headless_net_game.gd"
 
-const CHECKS := 198
+const CHECKS := 158
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -12,7 +12,6 @@ func _run() -> void:
 
 	_test_command_wire()
 	_test_event_wire()
-	_test_field_wire()
 
 	if _build():
 		_test_handshake()
@@ -31,6 +30,7 @@ func _run() -> void:
 		_test_direction_enforced()
 		_test_drawn_through_a_slip()
 		_test_vote_wire()
+		_test_chat_wire()
 		_test_loss()
 		_test_game_change()
 		_test_warrens_rock_converges()

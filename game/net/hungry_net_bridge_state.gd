@@ -106,7 +106,7 @@ signal hazard_received(state: Dictionary)
 ## Somebody earned something. Client side.
 signal progress_received(state: Dictionary)
 
-## The mode vote's cue and countdown second, from [method HungryEvents.read_vote_cue].
+## The mode vote's cue and countdown second.
 ## Client side.
 signal vote_cue_received(state: Dictionary)
 

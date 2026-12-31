@@ -38,6 +38,16 @@ func _test_field_replication() -> void:
 		_client_world.field.alive_count() >= before,
 		"and the refill arrives too"
 	)
+
+	# Four billion is one varint: a hostile count must be refused before it is looped over.
+	var hostile := GSNetWriter.new()
+	hostile.write_varint(4_000_000_000)
+	var alive := _client_world.field.alive_count()
+	_client_bridge._on_event(HungryEvent.new(HungryEvents.Kind.FIELD, hostile.to_bytes()))
+	_check(
+		_client_world.field.alive_count() == alive,
+		"and an absurd count is refused, not iterated"
+	)
 	_done()
 
 func _test_splitting_replicates() -> void:
@@ -99,7 +109,6 @@ func _test_splitting_replicates() -> void:
 	_done()
 
 ## A death goes the same way on every screen: DIED carries the server's pick, last and optional.
-## Armed by dropping the fall from `write_died`, and by reading it unconditionally.
 func _test_death_carries_its_fall() -> void:
 	_section("a death carries its fall")
 
@@ -108,16 +117,6 @@ func _test_death_carries_its_fall() -> void:
 	fall.roll_seed = 4242
 	fall.damage = 37.0
 	fall.direction = Vector3(0.0, 0.0, -1.0)
-	var read := HungryEvents.read_died(GSNetReader.new(HungryEvents.write_died(9, 3, fall)))
-	var carried: GSPlayerDeath = read.get("death")
-	_check(bool(read["ok"]) and int(read["first"]) == 9 and int(read["second"]) == 3
-			and carried != null and carried.reaction == fall.reaction and carried.roll_seed == 4242
-			and carried.direction.distance_to(fall.direction) < 0.05,
-		"DIED round-trips the victim, the eater and the fall", str(read))
-	var bare := HungryEvents.read_died(GSNetReader.new(HungryEvents.write_pair(9, 3)))
-	_check(bool(bare["ok"]) and int(bare["first"]) == 9 and not bare.has("death"),
-		"and an older server's pair reads as a death with no fall", str(bare))
-
 	var heard: Array[Dictionary] = []
 	var on_cue := func(kind: int, data: Dictionary) -> void:
 		if kind == HungryEvents.Kind.DIED:

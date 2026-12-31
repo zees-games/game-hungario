@@ -98,7 +98,10 @@ func _test_direction_enforced() -> void:
 	# leaderboard. It is checked against the transport's view of the sender, never
 	# against a peer id inside the payload.
 	var writer := GSNetWriter.new()
-	var event := HungryEvent.new(HungryEvents.Kind.DIED, HungryEvents.write_pair(7, 7))
+	var body := GSNetWriter.new()
+	body.write_varint(7)
+	body.write_varint(7)
+	var event := HungryEvent.new(HungryEvents.Kind.DIED, body.to_bytes())
 	_server_net.messages.encode(event, writer)
 
 	var before := _server_net.stats.direction_violations

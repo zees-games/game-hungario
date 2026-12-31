@@ -5,7 +5,7 @@ const HungryPredicted := preload("hungry_predicted.gd")
 
 ## The numbers a client predicts with, which the server therefore has to tell it.
 ##
-## One instance per [HungryWorld], shared by reference with every monster in it, so adopting the server's values on a client changes them everywhere at once. The server builds it from its own config and mode, sends it in the hello ([method HungryEvents.write_hello]) and a client adopts it ([method HungryWorld.adopt_predicted]). Two ends computing these from their own copies is a permanent mispredict, which is why they travel.
+## One instance per [HungryWorld], shared by reference with every monster in it, so adopting the server's values on a client changes them everywhere at once. The server builds it from its own config and mode, sends it in the hello and a client adopts it ([method HungryWorld.adopt_predicted]). Two ends computing these from their own copies is a permanent mispredict, which is why they travel.
 
 ## What a rush fruit multiplies speed by.
 var rush_multiplier: float = HungryContent.RUSH_SPEED_MULTIPLIER
