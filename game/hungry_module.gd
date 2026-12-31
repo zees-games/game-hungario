@@ -415,7 +415,7 @@ func _build_maps() -> GSResult:
 	# People, not bots: a bot never votes, so counting one raised every threshold, and a server
 	# of bots with nobody on it was never "empty" to the vote — its limit opened a ballot
 	# nobody answered instead of moving on (GSVoteRules.empty_choice).
-	maps.player_count_fn = func() -> int: return maxi(world.player_ids().size() - _bots.size(), 0)
+	maps.player_count_fn = maps.head_count.bind(self)
 	maps.is_admin_fn = _voter_is_admin
 
 	# The drawn ballot, to each playing session with its own voter id — this game's voters

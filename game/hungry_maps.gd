@@ -443,10 +443,6 @@ func available(game_id: StringName) -> bool:
 	return map == null or map.available_for(_player_count())
 
 
-func _player_count() -> int:
-	return int(player_count_fn.call()) if player_count_fn.is_valid() else 0
-
-
 func _is_admin(voter: StringName) -> bool:
 	return bool(is_admin_fn.call(voter)) if is_admin_fn.is_valid() else false
 
