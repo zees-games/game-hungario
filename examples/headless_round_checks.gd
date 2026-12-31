@@ -406,7 +406,7 @@ func _interface_watching(world: HungryWorld, hud: HungryHud) -> void:
 	_check(source.call() == them, "so they watch whoever ate them")
 
 	hud.watching_source = source
-	hud._refresh_status()
+	GSSimHungryMinimap.refresh_status(hud)
 	_check(
 		hud.status_label.text.contains(them.display_name),
 		"and the HUD says whose eyes they are behind (%s)" % hud.status_label.text

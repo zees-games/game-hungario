@@ -71,7 +71,7 @@ func _board_shrinks(hud: HungryHud, world: HungryWorld) -> void:
 	)
 
 	# The clock is gs-ui's GSScoreStrip, top centre, clear of the ballot's column.
-	hud._refresh_clock()
+	GSSimHungryMinimap.refresh_clock(hud)
 	hud.strip.refresh_cover()
 	var remaining := world.match_node.seconds_remaining() if world.match_node != null else -1.0
 	_check(
