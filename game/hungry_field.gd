@@ -225,40 +225,6 @@ func refill() -> Array[int]:
 	return out
 
 
-## Plants a ring of food. What a lure does when it lands.
-##
-## A ring rather than a scatter, and derived from the impact point rather than hashed,
-## because the shape is the point: a player has to be able to see at a glance that
-## somebody baited this spot.
-func plant(centre: Vector2, count: int, tier: int, bounds: Rect2) -> Array[int]:
-	var out: Array[int] = []
-	var radius := HungryContent.LURE_RADIUS
-	var inset := HungryContent.FOOD_TIER_RADIUS[tier]
-
-	for step in range(maxi(0, count)):
-		# Two interleaved rings, so a cluster reads as a target rather than as a
-		# suspiciously perfect circle, and the angle offset comes from the index so two
-		# machines lay the same one out.
-		var angle := TAU * float(step) / float(maxi(1, count))
-		var ring := radius * (0.55 if (step % 2) == 0 else 1.0)
-		var at := centre + Vector2.from_angle(angle) * ring
-
-		at = Vector2(
-			clampf(at.x, bounds.position.x + inset, bounds.end.x - inset),
-			clampf(at.y, bounds.position.y + inset, bounds.end.y - inset)
-		)
-
-		var index := _next_planted
-		_next_planted += 1
-		_planted[index] = {"position": at, "tier": tier}
-
-		var grid_id := PLANTED_ID_BASE + index
-		out.append(grid_id)
-		_note_added(grid_id)
-
-	return out
-
-
 ## Registers every live slot into a [GS2DGrid].
 func populate(grid: GS2DGrid) -> void:
 	for grid_id in alive_ids():
