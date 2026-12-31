@@ -249,7 +249,6 @@ func describe() -> Dictionary:
 	return {
 		"riders": _riders.size(),
 		"beacons": _beacons.size(),
-		"view": _view(),
 		"player": local_player_id,
 		"content": content.describe() if content != null else null,
 	}
