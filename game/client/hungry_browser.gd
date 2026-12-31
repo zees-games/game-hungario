@@ -1,4 +1,4 @@
-extends Control
+extends GSSimBrowserScreenNode
 
 const HungryModule := preload("../hungry_module.gd")
 
@@ -253,17 +253,6 @@ static func site_listing(probe: Dictionary = {}) -> GSResult:
 
 	var source: GSBrowserSourceBackbone = made.value
 	return GSResult.success(source if source.is_available() else null)
-
-
-func _process(delta: float) -> void:
-	if browser == null or not visible:
-		return
-
-	_since_refresh += delta
-
-	if _since_refresh >= REFRESH_INTERVAL and not browser.is_refreshing():
-		_since_refresh = 0.0
-		browser.refresh_known()
 
 
 func add_address(text: String) -> bool:
