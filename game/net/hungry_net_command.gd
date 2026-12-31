@@ -35,11 +35,6 @@ func _wire_names() -> PackedStringArray:
 
 
 ## Whether two inputs are identical, so a player holding still costs less.
-func _equals(other: GSNetInput) -> bool:
-	var them := other as HungryNetCommand
-	return them != null and command.equals(them.command)
-
-
 ## Bits one command costs, before gs-net's own framing.
 static func estimated_bits() -> int:
 	return GS2DCommand.estimated_bits()
