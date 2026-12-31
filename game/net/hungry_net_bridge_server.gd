@@ -118,51 +118,6 @@ func _announce(monster: HungryMonster) -> void:
 func _on_field_changed() -> void:
 	_field_dirty = true
 
-## Sends a tick's worth of field change, once, after the world has run.
-func _flush_field() -> void:
-	if not _field_dirty:
-		return
-
-	_field_dirty = false
-
-	if not world.field.has_delta():
-		return
-
-	var delta := world.field.drain_delta()
-	var added: Array = delta["added"]
-	var removed: Array = delta["removed"]
-	var planted := world.field.planted_rows(added)
-
-	var index := 0
-
-	while index < added.size() or index == 0:
-		var chunk: Array = added.slice(index, index + HungryEvents.FIELD_CHUNK)
-		var gone: Array = removed if index == 0 else []
-		index += HungryEvents.FIELD_CHUNK
-
-		_broadcast(
-			HungryEvents.Kind.FIELD, HungryEvents.write_field(chunk, gone, planted)
-		)
-
-		if index >= added.size():
-			break
-
-func _flush_board(tick: int) -> void:
-	_board_countdown -= 1
-
-	if _board_countdown > 0:
-		return
-
-	_board_countdown = BOARD_INTERVAL_TICKS
-	_tick = tick
-
-	var rows: Array = []
-
-	for monster in world.leaderboard(10):
-		rows.append({"id": monster.id, "mass": int(monster.mass())})
-
-	_broadcast(HungryEvents.Kind.BOARD, HungryEvents.write_board(rows))
-
 func _on_projectile_thrown(shot: HungryProjectile) -> void:
 	_broadcast(HungryEvents.Kind.THROW, HungryEvents.write_throw(shot))
 	send_carry(shot.thrower_id)

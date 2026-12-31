@@ -1,4 +1,10 @@
-extends GSGameNetIo
+extends GSSimHungryNet
+
+const _io_result := GSResult
+
+var net: GSNetManager = null
+var link: Node = null
+var rtt_source: Callable = Callable()
 
 const HungryContent := preload("../hungry_content.gd")
 
@@ -200,31 +206,9 @@ func match_behaviour() -> HungryMatchNet:
 	return _match_behaviour
 
 
-## Sends an event to everybody who can receive one.
-## Peer by peer, not [method GSNetManager.send]'s broadcast, which also reaches peers that have not
-## built their scene ("Node not found", event lost). The cost is encoding the body once per peer.
-func _broadcast(kind: int, body: PackedByteArray) -> void:
-	if net == null or not net.is_server:
-		return
-
-	for peer_id in _ready_peers.keys():
-		net.send(HungryEvent.new(kind, body), int(peer_id))
-
-## Sends an event to one peer.
-## Peer id zero means "nobody", not "everybody": bots have peer 0, and falling through to the broadcast
-## would send every bot's private carry list and hello to every client. Broadcasting is [method _broadcast]'s.
-func _tell(peer_id: int, kind: int, body: PackedByteArray) -> void:
-	if net == null or not net.is_server or peer_id <= 0:
-		return
-
-	net.send(HungryEvent.new(kind, body), peer_id)
-
 ## The world, or null when there isn't one any more.
 ## `world == null` is not the check: a game change frees the scene the world lives in, and a freed
 ## [Object] is not null. Reads can run mid-change (interest management, module unload).
-func _live_world() -> HungryWorld:
-	return world if world != null and is_instance_valid(world) else null
-
 func monster_for_peer(peer_id: int) -> HungryMonster:
 	var live := _live_world()
 
@@ -232,9 +216,6 @@ func monster_for_peer(peer_id: int) -> HungryMonster:
 		return null
 
 	return live.monster_for(int(_player_of_peer[peer_id]))
-
-func player_for_peer(peer_id: int) -> int:
-	return int(_player_of_peer.get(peer_id, 0))
 
 ## Everybody who has said they can receive. Server side.
 ## The set chat and voice are addressed against, not [method GSServer.sessions]: a session exists from
@@ -257,14 +238,6 @@ func peer_is_ready(peer_id: int) -> bool:
 ## socket has already gone.
 func mark_not_ready(peer_id: int) -> void:
 	_ready_peers.erase(peer_id)
-
-func peer_for_player(player_id: int) -> int:
-	return int(_peer_of_player.get(player_id, 0))
-
-func local_monster() -> HungryMonster:
-	var live := _live_world()
-	return live.monster_for(local_player_id) if live != null else null
-
 
 func behaviour_for(piece_id: int) -> HungryPieceNet:
 	return _behaviours.get(piece_id)

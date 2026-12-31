@@ -60,69 +60,6 @@ func player_of_peer(peer_id: int) -> int:
 	return 0
 
 
-## One client tick: record the local command, predict, separate.
-## The command is recorded [i]before[/i] predicting, because reconciliation replays that history and
-## an unrecorded input cannot be reproduced.
-func client_tick(tick: int, command: GS2DCommand) -> void:
-	if net == null or net.is_server or world == null:
-		return
-
-	_tick = tick
-
-	if _client_ticked_for != tick:
-		_client_ticked_for = tick
-		world.client_tick(tick)
-
-	var monster := local_monster()
-
-	if monster != null and command != null:
-		monster.last_command = command.duplicate_command()
-
-	var packet := HungryNetCommand.new()
-	packet.tick = tick
-	packet.delta = net.clock.tick_duration()
-	packet.command = command if command != null else GS2DCommand.new()
-
-	net.local_inputs().push(packet)
-
-	if link != null:
-		# The acknowledgement goes in front because it is fixed width. A bit-packed
-		# command is not, so a reader that had to skip it would have to decode it first.
-		var payload := net.encode_ack()
-		var writer := GSNetWriter.new()
-		GSNetInput.write_batch(writer, _input_copies(packet))
-		payload.append_array(writer.to_bytes())
-		link.send_input(payload)
-
-	# Through the predictor, which remembers each tick: a snapshot can only skip its replay when the
-	# tick it describes was remembered.
-	net.predict_tick(tick, packet)
-
-	world.separate_local(monster, net.clock.tick_duration())
-
-## Advances one predicted piece. Called from [method HungryPieceNet._net_simulate].
-func predict_piece(piece: HungryPiece, tick: int, delta: float) -> void:
-	if _live_world() == null or piece == null:
-		return
-
-	var monster := world.monster_for(piece.owner_id)
-	world.simulate_piece(
-		piece,
-		monster,
-		monster.last_command if monster != null else null,
-		delta,
-		tick
-	)
-
-
-## [param packet] and the commands before it from the local replay history, oldest first,
-## for one input packet. See [constant INPUT_COPIES].
-func _input_copies(packet: GSNetInput) -> Array:
-	var batch: Array = Array(net.local_inputs().recent(INPUT_COPIES, packet.tick - 1))
-	batch = batch.slice(maxi(0, batch.size() - (INPUT_COPIES - 1)))
-	batch.append(packet)
-	return batch
-
 func _on_event(message: GSNetMessage) -> void:
 	var event := message as HungryEvent
 

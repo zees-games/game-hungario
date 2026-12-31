@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSSimHungryWorldNode
 ## The world's shape and the calls a client uses to adopt the server's copy of it: layout,
 ## predicted rules and projectiles. [code]hungry_world.gd[/code] extends this.
 

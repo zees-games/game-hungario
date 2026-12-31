@@ -676,72 +676,6 @@ func feed_player(player_id: int, mass: float) -> bool:
 
 
 ## Advances the whole world one tick. The authority's entry point.
-func tick(commands: Dictionary = {}) -> void:
-	_tick += 1
-
-	var delta := 1.0 / float(tick_rate)
-
-	_native_tick.expire(monsters(), _tick)
-	_simulate_monsters(commands, delta)
-	arena.sync_grid()
-
-	if not is_authority:
-		return
-
-	_resolve_field()
-	_resolve_pieces()
-	_resolve_merges()
-	_resolve_projectiles()
-	_refill_field()
-
-	_sync_flags()
-	_sync_scores()
-
-	# Before the match, which is where every per-tick observer in this world goes: the
-	# camera has to be looking at where this tick left everybody, and a match that ended
-	# the round first would have taken them all away.
-	if spectate != null:
-		spectate.tick(delta)
-
-	if player_stack != null:
-		player_stack.tick(_tick)
-
-	match_node.tick(_tick)
-
-
-## Advances the parts of the world a client owns. Called once a tick on a client.
-func client_tick(tick_value: int) -> void:
-	_tick = tick_value
-
-	_native_tick.expire(monsters(), _tick)
-	arena.sync_grid()
-
-	if spectate != null:
-		spectate.tick(1.0 / float(tick_rate))
-
-	# A defensive prune only: every resolved projectile sends a reliable impact event, but a client that lost one would draw the shot flying for ever.
-	if _feast != null:
-		_feast.forget_throws(_shots, tick_value, tick_rate, HungryContent.THROW_SPEED, HungryContent.THROW_RANGE * 1.3)
-
-
-## Advances one piece by one tick. The unit of client-side prediction.
-func simulate_piece(
-	piece: HungryPiece,
-	monster: HungryMonster,
-	command: GS2DCommand,
-	delta: float,
-	tick_value: int
-) -> void:
-	if piece != null and _native_tick.begin(self, motor, delta):
-		_native_tick.roam_piece(self, piece, monster, command, tick_value)
-
-
-## Pushes one monster's own pieces apart. Client side, once per tick after predicting.
-func separate_local(monster: HungryMonster, delta: float) -> void:
-	if monster != null and monster.pieces.size() > 1 and _native_tick.begin(self, motor, delta):
-		_native_tick.separate(monster, _tick)
-
-
 ## Where the player is pointing, in world units.
 static func pointer_of(monster: HungryMonster, command: GS2DCommand) -> Vector2:
 	if monster == null or command == null:
@@ -750,70 +684,11 @@ static func pointer_of(monster: HungryMonster, command: GS2DCommand) -> Vector2:
 	return monster.centre() + command.aim * command.reach
 
 
-func _simulate_monsters(commands: Dictionary, delta: float) -> void:
-	if not _native_tick.begin(self, motor, delta):
-		return
-	var all := monsters()
-	var asked := _native_tick.orders(all, commands, is_authority)
-	for at in range(0, asked.size(), 2):
-		var monster := all[asked[at]]
-		var pressed := asked[at + 1]
-		var command: GS2DCommand = commands[monster.id]
-		if (pressed & GS2DCommand.BUTTON_SPLIT) != 0:
-			_split(monster, command)
-		if (pressed & GS2DCommand.BUTTON_ACTION) != 0:
-			_throw(monster, command)
-		if (pressed & GS2DCommand.BUTTON_EJECT) != 0:
-			_eject(monster, command)
-	if _native_tick.roams_itself:
-		for monster in all:
-			if monster.alive:
-				_roam(monster, monster.last_command, delta)
-	else:
-		_native_tick.roam_all(self, all, _tick, is_authority)
-	_shed_outgrown()
-
-
 ## Moves one monster's pieces and pushes them apart. The spec of gs-sim's `GSSimHunger.roam`.
 # native-twin: GSSimHunger.roam_all
 func _roam(monster: HungryMonster, _command: GS2DCommand, _delta: float) -> void:
 	_one[0] = monster
 	_native_tick.roam_all(self, _one, _tick, is_authority)
-
-
-## Food, fruit and item drops.
-func _resolve_field() -> void:
-	var touched := false
-	var meals := _native_tick.meals(self, monsters())
-
-	for at in range(0, meals.size(), 2):
-		var piece: HungryPiece = _pieces.get(meals[at])
-
-		if piece == null:
-			continue
-
-		var monster := monster_for(piece.owner_id)
-
-		if monster == null:
-			continue
-
-		var grid_id := meals[at + 1]
-
-		match HungryField.kind_of(grid_id):
-			HungryField.Kind.FOOD, HungryField.Kind.PLANTED:
-				if _eat_food(monster, piece, grid_id):
-					touched = true
-
-			HungryField.Kind.FRUIT:
-				if _eat_fruit(monster, piece, grid_id):
-					touched = true
-
-			HungryField.Kind.ITEM:
-				if _take_item(monster, grid_id):
-					touched = true
-
-	if touched:
-		field_changed.emit()
 
 
 func _eat_food(monster: HungryMonster, piece: HungryPiece, grid_id: int) -> bool:
@@ -891,11 +766,6 @@ func _take_item(monster: HungryMonster, grid_id: int) -> bool:
 ## Monsters eating monsters, in id order, so two machines resolve the same collisions in the same order. The maw fruit
 ## lowers the ratio rather than raising the eater's mass, which would also make them slower and wider.
 # native-twin: GSSimHungerFeast.feast
-func _resolve_pieces() -> void:
-	if _feast != null:
-		_feast.feast(self, _native_tick.prey_pairs(self, monsters(), _tick), _tick, HungryContent.MAW_RATIO_MULTIPLIER)
-
-
 ## Whether [param player_id] may be eaten, burst, hit or hunted now. False only while their
 ## client is behind its loading cover; a bot or a world with no [member loading_fn] is always
 ## harmable, so a suite that never connects a client is unchanged.
@@ -1085,47 +955,6 @@ func _delay_merge(parent: HungryPiece, child: HungryPiece) -> void:
 	child.merge_tick = _tick + delay
 
 
-## Merges a monster's own pieces back together once their delay has passed.
-func _resolve_merges() -> void:
-	for monster in _native_tick.merging(monsters(), _tick):
-		if monster.piece_count() < 2:
-			continue
-
-		var merged := true
-
-		# Repeated until nothing changes: three pieces in a pile merge two at a time, and
-		# a single pass would leave the third for the next tick — which looks like a
-		# merge that stutters.
-		while merged:
-			merged = false
-
-			for a in range(monster.pieces.size()):
-				for b in range(a + 1, monster.pieces.size()):
-					var first := monster.pieces[a]
-					var second := monster.pieces[b]
-
-					if not first.can_merge(_tick) or not second.can_merge(_tick):
-						continue
-
-					var distance := first.position().distance_to(second.position())
-
-					if distance > maxf(first.radius(), second.radius()):
-						continue
-
-					var keeper := first if first.mass() >= second.mass() else second
-					var absorbed := second if keeper == first else first
-
-					_grow(keeper, keeper.mass() + absorbed.mass())
-					keeper.state.set_flag(HungryContent.FLAG_BURST, false)
-					_destroy_piece(absorbed)
-
-					merged = true
-					break
-
-				if merged:
-					break
-
-
 ## Throws the oldest carried item along the aim.
 func _throw(monster: HungryMonster, command: GS2DCommand) -> HungryProjectile:
 	if _tick < monster.throw_ready_tick or command.aim == Vector2.ZERO:
@@ -1196,19 +1025,6 @@ func _eject(monster: HungryMonster, command: GS2DCommand) -> int:
 
 	field_changed.emit()
 	return placed.size()
-
-
-func _resolve_projectiles() -> void:
-	var shots := projectiles()
-	if shots.is_empty():
-		return
-	var landed := _native_tick.landings(self, shots, monsters(), _tick)
-	for i in range(0, landed.size(), 3):
-		var shot := shots[landed[i]]
-		var at := shot.position_at(_tick, tick_rate)
-		if landed[i + 1] == 0:
-			at = arena.clamp_position(at, HungryContent.THROW_RADIUS)
-		_land(shot, at, landed[i + 2])
 
 
 func _land(shot: HungryProjectile, at: Vector2, hit_player: int) -> void:
@@ -1292,16 +1108,6 @@ func _refill_field() -> void:
 
 	if not placed.is_empty():
 		field_changed.emit()
-
-
-## Copies each monster's effect bits onto its pieces, and marks the rider.
-func _sync_flags() -> void:
-	_masses = _native_tick.sweep(monsters(), _tick)
-
-
-## Keeps the scoreboard's score in step with mass.
-func _sync_scores() -> void:
-	_native_tick.scores(monsters(), _masses, match_node.scoreboard._records)
 
 
 func _on_respawn_due(key: String, _spawn: GSSpawnPoint, _tick_value: int) -> void:
