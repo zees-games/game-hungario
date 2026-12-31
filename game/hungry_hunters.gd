@@ -2,7 +2,6 @@ extends GSSimHungryHunters
 
 const HungryPaths := preload("hungry_paths.gd")
 
-const HungryMonster := preload("hungry_monster.gd")
 const HungryWorld := preload("hungry_world.gd")
 const HungryLayout := preload("hungry_layout.gd")
 const HungryHunters := preload("hungry_hunters.gd")
