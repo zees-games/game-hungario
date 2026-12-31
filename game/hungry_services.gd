@@ -197,23 +197,6 @@ static func chat_rules() -> GSChatRules:
 	return rules
 
 
-func _send_chat(wire: Dictionary, recipients: PackedInt32Array) -> void:
-	if bridge == null:
-		return
-
-	# The player id, lifted into the one meta field this game's wire carries, so a client
-	# can colour a line by whose it is and put it over the right monster. The key IS the
-	# player id — see [method _key_of].
-	var addressed := wire.duplicate()
-	var player_id := str(wire.get("s", ""))
-
-	if player_id.is_valid_int() and player_id.to_int() > 0:
-		addressed["x"] = {"p": player_id.to_int()}
-
-	for peer_id in recipients:
-		bridge.send_chat(int(peer_id), addressed)
-
-
 
 
 ## Joins this server's chat to its room on the website.
@@ -363,53 +346,12 @@ func remove_peer(peer_id: int) -> void:
 		chat.forget(peer_id)
 
 
-func _chat_peers() -> PackedInt32Array:
-	return bridge.ready_peers() if bridge != null else PackedInt32Array()
-
-
 func _session_for(peer_id: int) -> GSClientSession:
 	return server.session_of(peer_id) if server != null else null
 
 
 func _player_for(peer_id: int) -> int:
 	return bridge.player_for_peer(peer_id) if bridge != null else 0
-
-
-func _name_of(peer_id: int) -> String:
-	var session := _session_for(peer_id)
-
-	if session != null:
-		return session.display_name
-
-	var monster := world.monster_for(_player_for(peer_id)) if world != null else null
-	return monster.display_name if monster != null else "player %d" % peer_id
-
-
-## The key a chat line is attributed to: the speaker's player id.
-func _key_of(peer_id: int) -> String:
-	var player_id := _player_for(peer_id)
-	return str(player_id) if player_id != 0 else ""
-
-
-## Where somebody is, as gs-chat and gs-voice both ask for it.
-func _position_of(peer_id: int) -> Vector3:
-	if world == null:
-		return Vector3.ZERO
-
-	var monster := world.monster_for(_player_for(peer_id))
-
-	# `alive` rather than a piece count: being eaten means having nothing, and a dead player is a spectator with no position.
-	# They can still hear the room channel but must not be heard from where their monster died.
-	if monster == null or not monster.alive:
-		return Vector3.ZERO
-
-	var at := monster.centre()
-	return Vector3(at.x, at.y, 0.0)
-
-
-func _is_admin(peer_id: int) -> bool:
-	var session := _session_for(peer_id)
-	return session != null and session.is_admin()
 
 
 func _scoped(base: StringName) -> StringName:
