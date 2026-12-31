@@ -7,8 +7,8 @@ const HungryContent := preload("hungry_content.gd")
 ##
 ## [b]gs-match's own score limit counts kills, and this game is not scored in
 ## kills.[/b] A player who eats six hundred crumbs and never touches anybody is winning;
-## a player with four kills and no mass is not. Overriding [method _round_outcome] is the
-## documented seam for exactly this, and it is four lines.
+## a player with four kills and no mass is not. gs-sim's match tick settles the round for
+## these rules, from [member mass_fn] and [member mass_to_win].
 ##
 ## The mass itself comes from a [Callable] rather than from a lookup, because gs-match
 ## does not know what a monster is and must not have to.
@@ -22,28 +22,6 @@ const HungryContent := preload("hungry_content.gd")
 ## wrong for this game but is at least a round that ends — and the warning says so on
 ## the first round played rather than never.
 var mass_fn: Callable = Callable()
-
-
-func _round_outcome(
-	scoreboard: GSScoreboard,
-	teams: GSTeamManager,
-	elapsed_sec: float
-) -> Outcome:
-	if time_limit_sec > 0.0 and elapsed_sec >= time_limit_sec:
-		return Outcome.TIME
-
-	if not mass_fn.is_valid():
-		GSLog.warn(
-			"hungry.rules",
-			"no mass_fn; falling back to kills and the clock, which is not this game"
-		)
-		return super._round_outcome(scoreboard, teams, elapsed_sec)
-
-	for record in scoreboard.present_players():
-		if float(mass_fn.call(record.key)) >= mass_to_win:
-			return Outcome.SCORE
-
-	return Outcome.NONE
 
 
 func validate() -> GSResult:

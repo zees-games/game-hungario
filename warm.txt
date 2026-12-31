@@ -332,7 +332,6 @@ addons/gs_npc/nav/gs_npc_nav_data.gd
 addons/gs_npc/nav/gs_npc_nav_filter.gd
 addons/gs_npc/nav/gs_npc_nav_graph.gd
 addons/gs_npc/nav/gs_npc_nav_line.gd
-addons/gs_npc/nav/gs_npc_nav_smooth.gd
 addons/gs_npc/nav/gs_npc_path.gd
 addons/gs_npc/runtime/gs_npc_brain.gd
 addons/gs_npc/runtime/gs_npc_drive.gd
