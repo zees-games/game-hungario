@@ -1,8 +1,7 @@
 @tool
-extends Node2D
+extends GSSimHungryRenderer
 
 const HungryContent := preload("../hungry_content.gd")
-const HungryCrumbs := preload("hungry_crumbs.gd")
 const HungryContentSource := preload("hungry_content_source.gd")
 const HungryFallNative := preload("hungry_fall_native.gd")
 const HungryFalls := preload("hungry_falls.gd")
@@ -170,34 +169,6 @@ func _build_tables() -> void:
 		_item_tints[item] = HungryContent.item_colour(item)
 
 
-func _process(delta: float) -> void:
-	if not Engine.is_editor_hint():
-		present_beacons(delta)
-		queue_redraw()
-
-
-## Moves every beacon's ripple on, starts one for a monster that has just been beaconed and
-## drops one whose monster is not any more — or is not alive: the flag outlives a death
-## (gs-moderation re-applies it on the respawn), but a ring round a monster that is not in
-## the arena marks nothing, and a pointer at where it died points everybody at empty floor.
-##
-## Returns how many pinged this frame. Public so a check can step it.
-func present_beacons(delta: float) -> int:
-	var native := HungryFallNative.canvas
-	if world == null or native == null:
-		return 0
-
-	var pinged: PackedInt64Array = native.beacons_advance(world.monsters(), _beacons, delta)
-	if not pinged.is_empty():
-		_on_pinged(pinged)
-	return pinged.size()
-
-
-func _on_pinged(ids: PackedInt64Array) -> void:
-	for id in ids:
-		beacon_pulsed.emit(id, world.monster_for(id).centre())
-
-
 ## How many beacons are being drawn, for a check.
 func beacon_count() -> int:
 	return _beacons.size()
@@ -217,131 +188,9 @@ func bind(p_world: HungryWorld, p_camera: Camera2D, p_player_id: int) -> void:
 	local_player_id = p_player_id
 
 
-## The world rectangle worth drawing.
-func _view() -> Rect2:
-	if camera == null:
-		return world.arena.bounds if world != null else Rect2()
-
-	# [b]Divided by the zoom, not multiplied by it.[/b] Godot's [member Camera2D.zoom] is
-	# a magnification: a zoom of 2 doubles the size of everything on screen and therefore
-	# covers HALF the world. This multiplied, which is wrong by the square of the zoom in
-	# area — and the zoom here only leaves 1.0 when the player has grown, so the bug was
-	# invisible for the first minute of every round and then took most of the screen: a
-	# monster at half the winning mass zooms to 0.6, sees 2100 units across and had
-	# everything past 400 of them culled. Nothing drawn past that point, on a black
-	# background, reads as an empty arena rather than as a rendering fault.
-	#
-	# Found by rendering a frame of a level and looking at it. gs-2d's own camera rig had
-	# the same inversion in `visible_rect` and `_clamp`, which is what interest management
-	# is measured against.
-	return _visible().grow(CULL_MARGIN)
-
-
-## The world rectangle actually on screen, with no margin. What a beacon's edge pointer is
-## placed against: the margin is for drawing, and a pointer inside it is off the screen.
-func _visible() -> Rect2:
-	if camera == null:
-		return world.arena.bounds if world != null else Rect2()
-
-	var half := get_viewport_rect().size * 0.5 / Vector2(
-		maxf(absf(camera.zoom.x), 0.001), maxf(absf(camera.zoom.y), 0.001)
-	)
-	return Rect2(camera.global_position - half, half * 2.0)
-
-
-func _draw() -> void:
-	if world == null or world.arena == null or _canvas == null:
-		return
-	var view := _view()
-	_alpha = HungryPiece.frame_alpha(render_clock)
-	_draw_ground(_canvas, view)
-	_draw_layout(_canvas, view)
-	_draw_field(_canvas, view)
-	_draw_hazards(_canvas, view)
-	_draw_hunters(_canvas, view)
-	_draw_projectiles(_canvas)
-	_draw_monsters(_canvas, view)
-	_draw_beacons(_canvas, view)
-
-
-## The level. Read from the same [HungryLayout] the client predicts itself against, which
-## is the same one the server resolves against — because both built it from one id.
-##
-## [b]Opaque, hard-edged and the same colour as the wall.[/b] Everything else in this game
-## is a circle too, so the only thing that distinguishes the one circle a player cannot
-## enter is how solid it looks: a rim in the wall's own colour says "this is the edge of
-## the arena, locally", which is exactly what it is.
-func _draw_layout(native: Object, view: Rect2) -> void:
-	if world.layout == null:
-		return
-	native.layout(self, view, world.layout.blocks, rock, rock_rim)
-
-
-## What people have had put in the arena. Read from the same object the simulation
-## resolves against, so a rock a client draws is a rock the server pushes them out of.
-func _draw_hazards(native: Object, view: Rect2) -> void:
-	if hazards == null:
-		return
-	native.hazards(self, view, hazards.placements())
-
-
-## The NPC monsters. Drawn like a piece, because they are one to a player's eye — and the
-## comparison a player makes is the same one: is that bigger than me.
-func _draw_hunters(native: Object, view: Rect2) -> void:
-	if hunters == null:
-		return
-	var mine := world.monster_for(local_player_id)
-	var my_mass := mine.mass() if mine != null and mine.alive else 0.0
-	native.hunters(
-		self, view, hunters.hunters(), _hunter_masses, my_mass, world.tunables.mass_rules.eat_ratio,
-		_ring_colours
-	)
-
-
-func _draw_ground(native: Object, view: Rect2) -> void:
-	var anchor := camera.global_position if camera != null else Vector2.ZERO
-	native.ground(self, view, world.arena.bounds, anchor, _ground_colours)
-
-
-var _crumbs := HungryCrumbs.new()
-
-
 ## The radii and colours gs-sim's canvas draws the field's drops with.
 var _item_radii := PackedFloat64Array([HungryContent.FRUIT_RADIUS, HungryContent.ITEM_RADIUS]) + PackedFloat64Array(HungryContent.FOOD_TIER_RADIUS)
 var _item_tints: Dictionary[Variant, Variant] = {}
-
-
-func _draw_field(native: Object, view: Rect2) -> void:
-	var field := world.field
-	var ids := world.arena.grid.query_rect(view)
-	_crumbs.draw(self, field, ids, food_colours)
-	native.field_items(self, field, PackedInt64Array(ids), _item_radii, _item_colours)
-
-
-func _draw_projectiles(native: Object) -> void:
-	native.projectiles(self, world, _item_tints, HungryContent.THROW_SPEED, HungryContent.THROW_RADIUS)
-
-
-func _draw_monsters(native: Object, view: Rect2) -> void:
-	var monsters := world.monsters()
-	var riders: PackedFloat64Array = native.monsters(
-		self, view, monsters, local_player_id, _alpha, all_simulated_here,
-		world.tunables.mass_rules.eat_ratio, _ring_colours if show_threat else _no_rings,
-		_font if show_names else null
-	)
-	var changed: PackedInt64Array = native.riders(monsters, riders, _riders)
-	for i in changed:
-		_on_rider_changed(monsters[int(riders[i])], Vector2(riders[i + 1], riders[i + 2]), riders[i + 3])
-
-
-## Every beacon: a ring round the monster when it is anywhere near the screen, and a
-## pointer at the screen's edge when it is not. See [HungryBeacon].
-func _draw_beacons(native: Object, view: Rect2) -> void:
-	if _beacons.is_empty():
-		return
-
-	var px := 1.0 / maxf(absf(camera.zoom.x), 0.001) if camera != null else 1.0
-	native.beacons(self, view, _visible(), _beacons, world.monsters(), local_player_id, px)
 
 
 ## Builds, dresses or resizes one player's rider: only when gs-sim says it is new or its avatar or size changed.

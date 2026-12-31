@@ -1,4 +1,4 @@
-extends Node2D
+extends GSSimHungryFalls
 
 const HungryFall := preload("hungry_fall.gd")
 const HungryFallNative := preload("hungry_fall_native.gd")
@@ -48,24 +48,6 @@ var colour_fn: Callable = Callable()
 ## player id -> {at, radius, msec}
 var _lost: Dictionary = {}
 var _live: Array = []
-
-
-## Every fall's step and picture in one gs-sim call each, on this node: under the riders, as the falls are.
-# native-twin: GSSimHungerCanvas.falls_advance
-func _process(delta: float) -> void:
-	if _live.is_empty():
-		return
-	var canvas := HungryFallNative.canvas
-	if canvas != null and canvas.falls_advance(_live, world, delta) == 0:
-		_live.clear()
-	queue_redraw()
-
-
-# native-twin: GSSimHungerCanvas.falls_draw
-func _draw() -> void:
-	var canvas := HungryFallNative.canvas
-	if canvas != null and not _live.is_empty():
-		canvas.falls_draw(self, _live)
 
 
 ## A piece left the world: remember where it was, in case it was somebody's last.
