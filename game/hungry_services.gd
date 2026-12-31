@@ -98,16 +98,6 @@ func _build_moderation() -> GSResult:
 
 
 ## Who a peer is, for a punishment: the durable account uid.
-func _subject_for_peer(peer_id: int) -> String:
-	var session := _session_for(peer_id)
-
-	if session != null:
-		return GSPunishmentSubject.for_uid(session.uid())
-
-	var player_id := _player_for(peer_id)
-	return GSPunishmentSubject.for_uid("local:%d" % player_id) if player_id != 0 else ""
-
-
 func _build_chat() -> GSResult:
 	chat = GSChatRouter.new()
 	chat.name = "Chat"
