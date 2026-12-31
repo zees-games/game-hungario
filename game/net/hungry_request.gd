@@ -48,9 +48,5 @@ static func fits() -> bool:
 	return int(HungryEvents.Ask.values().max()) < (1 << KIND_BITS)
 
 
-func reader() -> GSNetReader:
-	return GSNetReader.new(body)
-
-
 func _to_string() -> String:
 	return "HungryRequest(%d, %d bytes)" % [kind, body.size()]
