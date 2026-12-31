@@ -1,4 +1,4 @@
-extends Node2D
+extends GSSimHungryClientNode
 
 const HungryAmbience := preload("../hungry_ambience.gd")
 const HungryBindings := preload("hungry_bindings.gd")
@@ -116,6 +116,9 @@ const ASKED_WINDOW_MSEC := 750
 ## Who ate us, so a dead player has somebody to watch. See [method _watched].
 var _watching: int = 0
 ## id -> the command each bot is driven through, rewritten in place every tick.
+var _bot_skill: GSBotSettings = null
+var _bot_medium: GSBotProfile = HungryBot._medium
+var _bot_script: Script = HungryBot
 var _bot_commands: Dictionary[int, GS2DCommand] = {}
 
 ## The platform layer ([GSGameClient]): loading cover, settings, Escape menu, console, Tab and M,

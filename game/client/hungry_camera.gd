@@ -22,6 +22,7 @@ const HungryPiece := preload("../hungry_piece.gd")
 
 
 ## `func() -> HungryMonster`. What to frame. Returning null leaves the camera where it is.
+var _client: Node = null
 var monster_source: Callable = Callable()
 
 ## `func() -> Variant`. A world position to frame instead, or null.

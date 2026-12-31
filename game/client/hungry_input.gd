@@ -116,99 +116,13 @@ func _ensure_action(action: StringName, key: Key, button: int) -> void:
 		InputMap.action_add_event(action, click)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		var touch := event as InputEventScreenTouch
-		_touching_screen = touch.pressed
-		_touch_at = touch.position
-	elif event is InputEventScreenDrag:
-		_touch_at = (event as InputEventScreenDrag).position
+var _client: Node = null
+var _command_type: Script = GS2DCommand
+var _kernel := GSSimHungrySampler.new()
 
 
-## Produces the command for this tick.
-##
-## Overrides the base entirely rather than extending it, because the base measures from a
-## node and the whole difference here is what it measures from.
-func sample(_delta: float = 0.0) -> GS2DCommand:
-	var command := GS2DCommand.new()
-
-	if suspended or not is_inside_tree():
-		return command
-
-	if command_source.is_valid():
-		var supplied: Variant = command_source.call()
-
-		if supplied is GS2DCommand:
-			var typed := supplied as GS2DCommand
-			typed.sanitise(max_reach)
-			return typed
-
-		return command
-
-	var touching_split := touch != null and touch.split_held
-	var touching_throw := touch != null and touch.throw_held
-
-	command.set_button(
-		GS2DCommand.BUTTON_SPLIT, _held(split_button) or _held(split_click) or touching_split
-	)
-	command.set_button(
-		GS2DCommand.BUTTON_ACTION, _held(action_button) or _held(action_click) or touching_throw
-	)
-	command.set_button(GS2DCommand.BUTTON_BOOST, _held(boost_button) or (touch != null and touch.boost_held))
-	command.set_button(GS2DCommand.BUTTON_EJECT, _held(eject_button) or (touch != null and touch.eject_held))
-
-	var monster := _monster()
-
-	if monster == null or not monster.alive:
-		return command
-
-	var origin := monster.centre()
-	var pointer := _pointer(origin)
-	var offset := pointer - origin
-
-	command.aim = offset.normalized() if offset.length_squared() > 0.000001 \
-		else Vector2.ZERO
-	command.reach = minf(offset.length(), max_reach)
-
-	# On the server too, on everything that arrives. Doing it here as well costs nothing
-	# and keeps a local prediction from being computed on a value the server will clamp.
-	command.sanitise(max_reach)
-	return command
-
-
-func _held(action: StringName) -> bool:
-	return action != &"" and InputMap.has_action(action) \
-		and Input.is_action_pressed(action)
-
-
-func _monster() -> HungryMonster:
-	if not monster_source.is_valid():
-		return null
-
-	var value: Variant = monster_source.call()
-	return value as HungryMonster if value is HungryMonster else null
-
-
-## Where the player is pointing, in world coordinates.
-##
-## A finger beats the mouse when one is down, because a phone reports both and the mouse
-## is wherever it was left. With no pointer at all — a gamepad, a headless run — the
-## movement stick stands in, scaled to full speed, so the same command shape drives every
-## device.
-func _pointer(origin: Vector2) -> Vector2:
-	if _touching_screen and camera != null:
-		return camera.get_canvas_transform().affine_inverse() * _touch_at
-
-	var stick := Input.get_vector(move_left, move_right, move_up, move_down)
-
-	if stick.length_squared() > 0.04:
-		return origin + stick.limit_length(1.0) * max_reach
-
-	if DisplayServer.get_name() == "headless" or camera == null \
-			or not camera.is_inside_tree():
-		return origin
-
-	return camera.get_global_mouse_position()
+func sample(delta: float = 0.0) -> GS2DCommand:
+	return _kernel.sample(self, delta) as GS2DCommand
 
 
 func describe() -> Dictionary:

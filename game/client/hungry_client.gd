@@ -239,6 +239,7 @@ func _build_client_services() -> void:
 
 func _build_view() -> void:
 	camera = HungryCamera.framing(_me_source(), world.arena)
+	camera._client = self
 
 	# Where a dead player looks. Without it the camera stays exactly where the monster
 	# died — parked on the patch of arena that ate you while the game happens somewhere
@@ -266,6 +267,7 @@ func _build_view() -> void:
 	renderer.beacon_pulsed.connect(_on_beacon_pulsed)
 
 	sampler = HungryInput.measuring(_me_source(), camera)
+	sampler._client = self
 	add_child(sampler)
 
 	sound = HungrySound.make()
@@ -524,27 +526,7 @@ func _build_ui() -> void:
 
 ## What the camera frames and the pointer is measured from.
 func _me_source() -> Callable:
-	return func() -> Variant:
-		return _watched()
-
-
-## The monster this client is looking at.
-func _watched() -> HungryMonster:
-	if world == null:
-		return null
-
-	var mine := world.monster_for(_local_player())
-
-	if mine != null and mine.alive:
-		return mine
-
-	var killer := world.monster_for(_watching)
-
-	if killer != null and killer.alive:
-		return killer
-
-	var board := world.leaderboard(1)
-	return board[0] if not board.is_empty() and board[0].alive else mine
+	return _watched
 
 
 ## The peer of the other player whose piece is under the pointer, 0 for nobody. Roster rows
@@ -579,75 +561,6 @@ func _look_target() -> int:
 	return 0
 
 
-func _local_player() -> int:
-	return bridge.local_player_id if bridge != null else 1
-
-
-func _physics_process(delta: float) -> void:
-	if world == null:
-		return
-
-	if _offline:
-		_tick_offline(delta)
-		return
-
-	if net == null or not net.is_running():
-		return
-
-	# The clock is what puts the input ahead of the server: a command for tick N must arrive before the server simulates N,
-	# or every input is one tick late for ever with no error and the player feels heavy.
-	var ticks := net.clock.advance(delta)
-
-	# Each pass is its own tick: `advance` has already moved the clock by all of them, so `input_tick()` is the last on every pass,
-	# and a frame worth two ticks would send the second twice and the first never. Plain arithmetic, not a new gs-net call, so a pack runs on any client shell.
-	for i in range(ticks):
-		if not net.clock.is_synced():
-			continue
-
-		bridge.client_tick(net.clock.input_tick() - (ticks - 1 - i), _sample(delta))
-
-
-func _process(delta: float) -> void:
-	if net != null and net.is_running():
-		# Interpolation runs at frame rate, not tick rate. Applying it on the tick would
-		# quantise every remote monster's motion to 60 Hz and undo the point of it.
-		net.interpolate_frame()
-
-	# Your own monster is drawn between ticks at the clock's render alpha, not the engine's fraction, since the clock stretches its ticks while settling on the server.
-	# Offline every physics frame is one tick and every monster is simulated here.
-	var clock: Object = net.clock if not _offline and net != null and net.is_running() else null
-	if renderer != null:
-		renderer.render_clock = clock
-		renderer.all_simulated_here = _offline
-	if camera != null:
-		camera.render_clock = clock
-
-	_watch_mass()
-
-	if presentation != null:
-		# Once a frame, with where the camera is: gs-audio culls by listener distance and gs-fx ages what it spawned, and neither ticks while the tree is paused.
-		presentation.present(delta, _watched_centre())
-
-	_board_accum += delta
-
-	if _board_accum >= BOARD_INTERVAL_SEC:
-		_board_accum = 0.0
-
-		if hud != null:
-			hud.refresh_leaderboard()
-
-		var board := platform.board as GSMenuScoreboard
-
-		if board != null and board.is_open():
-			board.redraw()
-
-
-## Where the camera is looking, which is where the listener is.
-func _watched_centre() -> Vector2:
-	var monster := _watched()
-	return monster.centre() if monster != null else Vector2.ZERO
-
-
 ## Builds a world with bots in it, for playing without a server.
 func _start_offline() -> void:
 	world.add_player(1, "You")
@@ -665,6 +578,7 @@ func _start_offline() -> void:
 	# How well they play: `bot_difficulty` (and every `bot_*`) at the console, or
 	# `-- --bot_difficulty <preset>` at launch. The same settings a server binds as cvars.
 	var skill := GSBotSettings.of(world)
+	_bot_skill = skill
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--bot_difficulty")
 	if at >= 0 and at + 1 < args.size():
@@ -673,40 +587,6 @@ func _start_offline() -> void:
 		var _bound := skill.bind_console(presentation.local_console)
 
 	GSLog.info(CHANNEL, "playing offline", {"bots": _bot_commands.size()})
-
-
-## The sampler's command, remembering which of the two mass actions it asked for.
-func _sample(delta: float = 0.0) -> GS2DCommand:
-	# Nothing is steered or split behind the cover: the sampler is suspended while the platform
-	# blocks input, and hands back a neutral command, which the tick still needs to send.
-	var command := sampler.sample(delta)
-	var now := Time.get_ticks_msec()
-
-	for button in [GS2DCommand.BUTTON_SPLIT, GS2DCommand.BUTTON_EJECT]:
-		if command.is_pressed(int(button)):
-			_asked_at[button] = now
-
-	return command
-
-
-func _asked_recently(button: int) -> bool:
-	return _asked_at.has(button) \
-		and Time.get_ticks_msec() - int(_asked_at[button]) <= ASKED_WINDOW_MSEC
-
-
-func _tick_offline(_delta: float) -> void:
-	# The bots do not wait for a cover: a round that ran while it was up would be a round
-	# the player starts already losing.
-	if not platform.is_shown():
-		return
-
-	_tick += 1
-
-	var commands: Dictionary = {1: _sample()}
-
-	HungryBot.drive(world, _bot_commands, _tick)
-	commands.merge(_bot_commands, true)
-	world.tick(commands)
 
 
 ## Reason the gate is held under while the server rebuilds the world.
@@ -828,69 +708,6 @@ func _on_cue(kind: int, data: Dictionary) -> void:
 
 
 ## Turns "I got bigger" into a noise.
-func _watch_mass() -> void:
-	if sound == null:
-		return
-
-	var monster := world.monster_for(_local_player()) if world != null else null
-
-	if monster == null or not monster.alive:
-		_last_mass = 0.0
-		_last_carried = 0
-		_last_pieces = 0
-		return
-
-	var mass := monster.mass()
-	var pieces := monster.piece_count()
-
-	if _last_mass <= 0.0:
-		# First look, or the first frame after a respawn. A monster appearing at its
-		# starting mass has not eaten anything.
-		_last_mass = mass
-		_last_carried = monster.carried.size()
-		_last_pieces = pieces
-		return
-
-	var gained := mass - _last_mass
-	var more_pieces := pieces > _last_pieces
-	_last_mass = mass
-	_last_pieces = pieces
-
-	# Split and eject had a voice each in the bank since the first commit, and a row each
-	# in gs-audio's catalogue, and nothing ever played either: the one action this game
-	# is about was silent.
-	if more_pieces and _asked_recently(GS2DCommand.BUTTON_SPLIT):
-		presentation.on_split()
-	elif not more_pieces and gained <= -HungryContent.EJECT_MASS * 0.6 \
-			and _asked_recently(GS2DCommand.BUTTON_EJECT):
-		presentation.on_eject()
-
-	# Through the presentation layer, not straight at the bank: `HungrySound` makes the noise but the cap, cooldown and distance cull are the addon's,
-	# and several eats a second would otherwise be a click.
-	var at := monster.centre()
-
-	# Not while a piece is appearing. A split or a burst conserves mass only once both
-	# halves are seen; over the network the new piece and its parent's halved mass need
-	# not land on the same frame, and the gap reads as a mouthful worth half the monster.
-	if more_pieces:
-		pass
-	elif gained >= HungryContent.FRUIT_MASS * 0.8:
-		presentation.on_fruit_eaten(at)
-	elif gained >= 0.5:
-		# Pitched by how much it was worth, through the same curve the food tiers use, so
-		# a haunch and a crumb are the same blip an octave apart.
-		presentation.on_food_eaten(
-			at, HungryContent.food_tier(clampf(gained / 30.0, 0.0, 0.999))
-		)
-
-	var carried := monster.carried.size()
-
-	if carried > _last_carried:
-		presentation.on_pickup()
-
-	_last_carried = carried
-
-
 func _on_projectile_thrown(shot: HungryProjectile) -> void:
 	if presentation != null and shot.thrower_id == _local_player():
 		presentation.on_throw()
@@ -1077,17 +894,6 @@ func _on_progress(state: Dictionary) -> void:
 		],
 		Color(1.0, 0.85, 0.40) if mine else Color(0.78, 0.72, 0.58)
 	)
-
-
-## The talk key. The held Tab board is the platform's. Escape, H and the menu's keys are gs-menu's
-## ([HungrySettings]), which takes every key while anything of its is open.
-func _unhandled_input(event: InputEvent) -> void:
-	# [b]Voice first, and on both edges.[/b] Everything below this line is `is_pressed`,
-	# so a release handled there would never arrive — and a talk gate opened by a key-down
-	# and never closed is an open microphone for the rest of the session.
-	if voice != null and voice.handle_event(event):
-		get_viewport().set_input_as_handled()
-		return
 
 
 func describe() -> Dictionary:
