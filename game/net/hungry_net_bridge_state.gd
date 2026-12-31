@@ -28,6 +28,8 @@ const HungryNetLink := preload("hungry_net_link.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 
 const HungryPieceNet := preload("hungry_piece_net.gd")
+const _identity_type := GSNetIdentity
+const _predicted_type := preload("../hungry_predicted.gd")
 
 const HungryProjectile := preload("../hungry_projectile.gd")
 

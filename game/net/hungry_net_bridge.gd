@@ -195,28 +195,6 @@ func _disconnect_world() -> void:
 		if source.is_connected(handler):
 			source.disconnect(handler)
 
-## Unregisters and frees one piece's entity. Returns its net id, or zero.
-func _release_piece_entity(piece_id: int, announce: bool) -> int:
-	var behaviour: HungryPieceNet = _behaviours.get(piece_id)
-
-	if behaviour == null or behaviour.identity == null:
-		return 0
-
-	var net_id: int = behaviour.identity.net_id
-	_piece_of_net.erase(net_id)
-
-	if announce:
-		_broadcast(HungryEvents.Kind.DESPAWN, HungryEvents.write_despawn(net_id))
-
-	net.registry.unregister(net_id)
-
-	var node: Node = behaviour.identity.entity
-
-	if node != null and is_instance_valid(node):
-		node.queue_free()
-
-	return net_id
-
 func _register_messages() -> GSResult:
 	var event := net.messages.register(
 		HungryEvent.NAME,
@@ -367,34 +345,3 @@ func remove_peer(peer_id: int) -> void:
 	_broadcast(HungryEvents.Kind.LEAVE, HungryEvents.write_player(session_id))
 	roster_changed.emit(session_id)
 
-func _on_piece_created(piece: HungryPiece) -> void:
-	var identity := _build_piece_entity(piece, peer_for_player(piece.owner_id))
-	var registered := net.registry.register(identity, 0, net.clock.tick, net.config)
-
-	if not registered.ok:
-		GSLog.error(CHANNEL, "could not register a piece", {
-			"piece": piece.id, "error": str(registered.error)
-		})
-		return
-
-	_piece_of_net[identity.net_id] = piece.id
-
-	# Immediately, and reliably. A client that meets an entity it has not been told to
-	# spawn abandons the rest of that snapshot — it cannot skip a variable-length body
-	# without the declarations — so a spawn that arrived late would cost every other
-	# entity in that packet as well.
-	_broadcast(
-		HungryEvents.Kind.SPAWN,
-		HungryEvents.write_spawn(
-			identity.net_id,
-			identity.owner_peer_id,
-			piece.owner_id,
-			piece.id,
-			piece.position(),
-			piece.mass()
-		)
-	)
-
-func _on_piece_destroyed(piece: HungryPiece) -> void:
-	_release_piece_entity(piece.id, true)
-	_behaviours.erase(piece.id)
