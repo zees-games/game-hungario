@@ -4,6 +4,9 @@ const _io_result := GSResult
 const Death := GSPlayerDeath
 const CHAT_KINDS := GSChatMessage.KIND_NAMES
 const Reader := GSNetReader
+const _avatar_type := GSAvatar
+const _loadout_type := GSLoadout
+const _entitlements_type := GSAvatarEntitlements
 
 var net: GSNetManager = null
 var link: Node = null
@@ -202,54 +205,6 @@ func _exit_tree() -> void:
 	if profile_link != null:
 		profile_link.release()
 		profile_link = null
-
-func mass_rules() -> GS2DMassRules:
-	var live := _live_world()
-	return live.tunables.mass_rules if live != null and live.tunables != null else null
-
-func match_behaviour() -> HungryMatchNet:
-	return _match_behaviour
-
-
-## The world, or null when there isn't one any more.
-## `world == null` is not the check: a game change frees the scene the world lives in, and a freed
-## [Object] is not null. Reads can run mid-change (interest management, module unload).
-func monster_for_peer(peer_id: int) -> HungryMonster:
-	var live := _live_world()
-
-	if live == null or not _player_of_peer.has(peer_id):
-		return null
-
-	return live.monster_for(int(_player_of_peer[peer_id]))
-
-## Everybody who has said they can receive. Server side.
-## The set chat and voice are addressed against, not [method GSServer.sessions]: a session exists from
-## the socket connecting, a ready peer can be sent to.
-func ready_peers() -> PackedInt32Array:
-	var out := PackedInt32Array()
-
-	for peer_id in _ready_peers.keys():
-		out.append(int(peer_id))
-
-	return out
-
-## Whether a peer has already said it can receive. Server side.
-## What everything sent on a join checks: sent before the client builds its scene it is lost.
-func peer_is_ready(peer_id: int) -> bool:
-	return _ready_peers.has(peer_id)
-
-## Takes a peer off the broadcast set without touching anything else. Server side.
-## What a disconnect does first: what a leave then triggers announces them to everybody else, and their
-## socket has already gone.
-func mark_not_ready(peer_id: int) -> void:
-	_ready_peers.erase(peer_id)
-
-func behaviour_for(piece_id: int) -> HungryPieceNet:
-	return _behaviours.get(piece_id)
-
-func piece_count() -> int:
-	return _behaviours.size()
-
 
 func _entitlements_for(player_id: int) -> GSLoadoutEntitlements:
 	if not entitlement_source.is_valid():
