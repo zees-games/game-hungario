@@ -184,8 +184,7 @@ func _build_netcode() -> GSResult:
 	bridge.vote_cue_received.connect(_on_vote_cue)
 
 	if link.has_method("ping_ms"):
-		bridge.rtt_source = func() -> float:
-			return float(maxi(0, int(link.call("ping_ms"))))
+		bridge.rtt_source = GSSimStatic.of(&"GSSimLinkRtt", &"heartbeat").bind(link)
 
 	return net.start()
 
