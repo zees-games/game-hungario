@@ -254,7 +254,7 @@ func _test_interest() -> void:
 
 	if far_identity != null:
 		_check(
-			not interest._is_relevant(
+			not interest.call(&"_is_relevant", 
 				_server_net._observer_for(CLIENT_PEER), far_identity, {}
 			),
 			"and they are not relevant to a player at the other end"
