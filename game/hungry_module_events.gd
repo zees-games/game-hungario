@@ -96,7 +96,7 @@ func _on_chat_command(peer_id: int, command: String, args: PackedStringArray) ->
 		})
 		return
 
-	var ctx := session.make_context(
+	var ctx: GSCmdContext = session.make_context(
 		command,
 		args,
 		GSCmdContext.Source.CHAT,

@@ -294,7 +294,7 @@ func _test_blind_and_beacon() -> void:
 		return
 
 	# The negative control first: out of view, the far player's state never arrives.
-	var quiet_since := far_on_client.last_state_tick
+	var quiet_since: int = far_on_client.last_state_tick
 	_steps(20)
 	_check(
 		far_on_client.last_state_tick == quiet_since,
