@@ -46,5 +46,6 @@ func hungry_dress(colours: Array, size: float) -> void:
 	queue_redraw()
 
 
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func _draw() -> void:
 	GSSimHungryPart.draw_part(self, shape, unit, tint_a, tint_b)

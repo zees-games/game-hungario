@@ -71,6 +71,7 @@ static func _on_split_asked(world: HungryWorld, commands: Dictionary[int, GS2DCo
 ## The command each of [param monsters] wants this tick, in their order; a null or dead one gets an empty command.
 ## One call into gs-sim's [code]GSSimHungerBot[/code] looks and decides for every bot. An overridden
 ## [method GS2DMassRules.can_split] is asked for each bot that wants to split.
+# hot-script: rules for tools, surveys and map building. Per-tick work here: WRITE IT IN RUST.
 static func commands_for(
 	world: HungryWorld,
 	monsters: Array[HungryMonster],

@@ -327,6 +327,7 @@ func refresh_spawn_rules() -> void:
 
 
 ## Whether spawn protection should stop [param attacker] eating [param victim].
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func blocks_damage(
 	attacker_key: String, victim_key: String, tick: int, world_damage: bool = false
 ) -> bool:

@@ -155,6 +155,7 @@ func build() -> void:
 ## [method GS2DScatter._hash] rather than from [method @GlobalScope.randf], so the bank is
 ## byte-identical on every machine and every run — which is what makes it something a test
 ## can assert about rather than listen to.
+# hot-script: rules runs when a sound is baked, placed or started. Per-tick work here: WRITE IT IN RUST.
 static func bake(
 	from_hz: float,
 	to_hz: float,

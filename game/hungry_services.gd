@@ -268,6 +268,7 @@ func _uid_has_permission(uid: String, flag: String) -> bool:
 	return server.admins.uid_has_permission(uid, flag)
 
 
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func _run_relayed_command(
 	uid: String, command: String, args: PackedStringArray, source: int
 ) -> void:

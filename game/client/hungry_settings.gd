@@ -142,6 +142,7 @@ static func schema_for() -> GSSettingsSchema:
 ## [b]The document wins over the old files.[/b] That is what the player saw: the old client
 ## loaded `hungry.json` and then laid the document over it, so a key the console had set was
 ## the one in force.
+# hot-script: rules runs on a stored record: load, save or query. Per-tick work here: WRITE IT IN RUST.
 static func migrate_store(
 	where: GSSettingsStore, app: StringName, config_path: String, bindings_path: String
 ) -> PackedStringArray:

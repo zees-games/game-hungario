@@ -87,6 +87,7 @@ static func catalogue() -> GSNpcCatalogue:
 	return out
 
 
+# hot-script: rules runs when one is added, not per tick. Per-tick work here: WRITE IT IN RUST.
 static func _add(
 	into: GSNpcCatalogue,
 	id: StringName,

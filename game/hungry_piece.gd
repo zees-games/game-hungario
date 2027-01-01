@@ -36,6 +36,7 @@ var born_tick: int = 0
 var net: Object = null
 
 
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 static func make(
 	p_id: int,
 	p_owner: int,

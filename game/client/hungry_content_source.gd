@@ -174,6 +174,7 @@ static var SOURCE_DIR := HungryPaths.rebase("res://content/avatars")
 ## hashes decide what counts as a valid download and its paths decide what gets mounted,
 ## and a Godot pack [i]can[/i] contain scripts. Per-file hashes do not help; they prove a
 ## file matches what the manifest said, and the manifest is the thing under attack.
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 static func publish(
 	out_dir: String,
 	signing_key_pem: String,

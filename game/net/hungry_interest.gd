@@ -90,6 +90,7 @@ func view_rect(peer_id: int) -> Rect2:
 ## rather than out of the world, so this stays correct on a peer that only has the
 ## replicated view.
 @warning_ignore("native_method_override")
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func _score(
 	observer_object: Object,
 	entity_object: Object,

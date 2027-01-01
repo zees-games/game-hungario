@@ -558,6 +558,7 @@ func _look_target() -> int:
 
 
 ## Builds a world with bots in it, for playing without a server.
+# hot-script: rules runs while the client starts and loads. Per-tick work here: WRITE IT IN RUST.
 func _start_offline() -> void:
 	world.add_player(1, "You")
 
