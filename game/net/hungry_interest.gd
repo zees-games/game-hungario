@@ -1,10 +1,6 @@
 extends GSNetInterest
 
 const HungryNetBridge := preload("hungry_net_bridge.gd")
-const HungryPieceNet := preload("hungry_piece_net.gd")
-const RELEVANT_HOOKS: PackedStringArray = ["_is_relevant"]
-const HungryInterest := preload("hungry_interest.gd")
-const LayoutNative := preload("../hungry_layout_native.gd")
 
 ## Who is told about which pieces.
 ##
@@ -36,12 +32,6 @@ const LayoutNative := preload("../hungry_layout_native.gd")
 ## The world, for the centroid. Set by [HungryNetBridge].
 var bridge: HungryNetBridge = null
 
-## Every entity's place, owner and always-sent flag, read once a snapshot for [method _candidates].
-var _at := PackedVector2Array()
-var _owners := PackedInt32Array()
-var _always := PackedByteArray()
-var _native: Object = null
-
 
 func _init() -> void:
 	strategy_name = "hungry"
@@ -62,39 +52,8 @@ func _init() -> void:
 	evaluation_interval_sec = 0.0
 
 
-@warning_ignore("native_method_override")
-func _prepare(all_entities: Variant, _context: Dictionary) -> void:
-	var all: Array[GSNetIdentity] = all_entities  # perf-lint: allow untyped_array gs-net's signature
-	_native = LayoutNative.ready(self, HungryInterest, RELEVANT_HOOKS)
-	if _native == null:
-		return
-	_at.resize(all.size())
-	_owners.resize(all.size())
-	_always.resize(all.size())
-	for i in all.size():
-		var at := all[i].world_position()
-		_at[i] = Vector2(at.x, at.y)
-		_owners[i] = all[i].owner_peer_id
-		_always[i] = 1 if all[i].always_relevant else 0
-
-
-## The entities in the peer's rectangle, its own and the always-sent, so the rest are never asked about. Null asks
-## about everybody.
-@warning_ignore("native_method_override")
-func _candidates(observer_object: Object, all_entities: Variant, _context: Dictionary) -> Variant:
-	var all: Array[GSNetIdentity] = all_entities  # perf-lint: allow untyped_array gs-net's signature
-	var observer := observer_object as GSNetIdentity
-	if _native == null or observer == null or bridge == null or all.size() != _at.size():
-		return null
-	var rect := view_rect(observer.owner_peer_id)
-	if rect.size == Vector2.ZERO:
-		return null
-	var out: Array[GSNetIdentity] = []  # perf-lint: allow alloc gs-net's pool, one a peer and snapshot
-	for i: int in _native.in_view(_at, _owners, _always, rect, observer.owner_peer_id):  # perf-lint: allow dynamic_call one call a peer and snapshot
-		out.append(all[i])
-	return out
-
-
+## The rule for one entity. gs-sim answers it for a whole snapshot; this runs only for a subclass that overrides a rule.
+# hot-script: hook asked per entity only when a subclass overrides a rule. Per-tick work here: WRITE IT IN RUST.
 @warning_ignore("native_method_override")
 func _is_relevant(
 	observer_object: Object,
@@ -120,17 +79,7 @@ func _is_relevant(
 
 ## The rectangle a peer is told about. Public, because the self-test asserts on it.
 func view_rect(peer_id: int) -> Rect2:
-	var monster := bridge.monster_for_peer(peer_id)
-
-	if monster == null or not monster.alive:
-		return Rect2()
-
-	var extent := base_extent * maxf(
-		1.0, monster.spread_radius() / maxf(1.0, reference_radius)
-	)
-	var origin := monster.centre()
-
-	return Rect2(origin - extent, extent * 2.0)
+	return GSSimHungryInterest.view_rect(self, peer_id)
 
 
 ## Relative importance, for when the budget cannot carry everything relevant.
@@ -146,25 +95,7 @@ func _score(
 	entity_object: Object,
 	_context: Dictionary
 ) -> float:
-	var observer := observer_object as GSNetIdentity
-	var entity := entity_object as GSNetIdentity
-	if observer == null or entity == null:
-		return 1.0
-
-	var distance := observer.world_position().distance_to(entity.world_position())
-	var weight := entity.priority
-
-	for behaviour in entity.behaviours:
-		var piece := behaviour as HungryPieceNet
-
-		if piece != null:
-			# Square root, so a thousand-mass monster is thirty times a crumb rather than
-			# a thousand times it — enough to win a tie, not enough to starve everything
-			# else on the screen.
-			weight *= 1.0 + sqrt(maxf(0.0, float(piece.net_mass))) * 0.05
-			break
-
-	return weight / (1.0 + distance * 0.01)
+	return GSSimHungryInterest.score(observer_object, entity_object)
 
 
 func describe() -> Dictionary:
