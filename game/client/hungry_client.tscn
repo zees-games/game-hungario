@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://game/client/hungry_client.gd" id="1_client"]
 
-[node name="HungryClient" type="Node2D"]
+[node name="HungryClient" type="GSSimHungryClientNode"]
 script = ExtResource("1_client")
