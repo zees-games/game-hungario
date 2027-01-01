@@ -1,12 +1,12 @@
 extends GSSimHungryNet
 
-const _io_result := GSResult
+var _io_result: Variant = GSResult
 const Death := GSPlayerDeath
 const CHAT_KINDS := GSChatMessage.KIND_NAMES
 const Reader := GSNetReader
-const _avatar_type := GSAvatar
-const _loadout_type := GSLoadout
-const _entitlements_type := GSAvatarEntitlements
+var _avatar_type: Variant = GSAvatar
+var _loadout_type: Variant = GSLoadout
+var _entitlements_type: Variant = GSAvatarEntitlements
 
 var net: GSNetManager = null
 var link: Node = null
@@ -31,7 +31,7 @@ const HungryNetLink := preload("hungry_net_link.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 
 const HungryPieceNet := preload("hungry_piece_net.gd")
-const _identity_type := GSNetIdentity
+var _identity_type: Variant = GSNetIdentity
 const _predicted_type := preload("../hungry_predicted.gd")
 
 const HungryProjectile := preload("../hungry_projectile.gd")
