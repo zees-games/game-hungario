@@ -4,7 +4,7 @@ extends "hungry_world_adopt.gd"
 const HungryMonster := preload("hungry_monster.gd")
 const HungryNetCommand := preload("net/hungry_net_command.gd")
 const HungryPiece := preload("hungry_piece.gd")
-const _state_type := GS2DState
+var _state_type: Variant = GS2DState
 const HungryPlayerStack := preload("hungry_player_stack.gd")
 const HungryPreset := preload("hungry_preset.gd")
 const HungryTuning := preload("hungry_tuning.gd")

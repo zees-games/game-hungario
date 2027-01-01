@@ -2,7 +2,7 @@ extends GSNetBehaviour
 
 const HungryNetBridge := preload("hungry_net_bridge.gd")
 const HungryMonster := preload("../hungry_monster.gd")
-const _planar := GS2DNetSync
+var _planar: Variant = GS2DNetSync
 const HungryContent := preload("../hungry_content.gd")
 const HungryPiece := preload("../hungry_piece.gd")
 

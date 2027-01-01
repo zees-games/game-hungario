@@ -1,9 +1,9 @@
 extends GSSimHungryNet
 
 var _io_result: Variant = GSResult
-const Death := GSPlayerDeath
+var Death: Variant = GSPlayerDeath
 const CHAT_KINDS := GSChatMessage.KIND_NAMES
-const Reader := GSNetReader
+var Reader: Variant = GSNetReader
 var _avatar_type: Variant = GSAvatar
 var _loadout_type: Variant = GSLoadout
 var _entitlements_type: Variant = GSAvatarEntitlements
