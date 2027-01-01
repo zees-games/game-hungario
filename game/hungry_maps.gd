@@ -228,7 +228,7 @@ func setup(p_games: Object) -> GSResult:
 			ballot_fn.call(state)
 	)
 	feed.title = "Vote for the next mode"
-	feed.people_fn = func(voter: StringName) -> Dictionary:
+	feed.people_fn = func(voter: StringName) -> Dictionary:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return people_fn.call(voter) if people_fn.is_valid() else {}
 
 	director.change_due.connect(func(id: StringName, _choice: GSVoteChoice) -> void:
@@ -258,7 +258,7 @@ func _build_director(rules: GSVoteRules) -> void:
 	var known := catalogue
 	# In rotation as well as known: a mode maps.yml leaves out is never on a ballot, never
 	# nominated and never what `next` answers, though `changegame` can still load it.
-	modes.keep_fn = func(id: StringName) -> bool:
+	modes.keep_fn = func(id: StringName) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return known != null and known.has(id) and in_rotation(id)
 	director.source = modes
 	director.auto_apply = true

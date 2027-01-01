@@ -151,11 +151,11 @@ func _ready() -> void:
 
 	falls = HungryFalls.new()
 	falls.name = "Falls"
-	falls.rider_fn = func(id: int) -> Node2D:
+	falls.rider_fn = func(id: int) -> Node2D:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var rider: Node2D = _riders.get(id)
 		return rider if rider != null and is_instance_valid(rider) else null
 	falls.world = world
-	falls.colour_fn = func(id: int) -> Color:
+	falls.colour_fn = func(id: int) -> Color:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var monster := world.monster_for(id) if world != null else null
 		return monster.colour if monster != null else Color.WHITE
 	add_child(falls)

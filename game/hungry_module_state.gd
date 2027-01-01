@@ -358,7 +358,7 @@ func _build_stats() -> void:
 		{"stat": "bursts", "weight": 0.25},
 		{"stat": "deaths", "weight": -0.5},
 	]
-	rank.record_fn = func(who: Variant, stat: StringName, value: float) -> void: stats.record(StringName(str(who)), stat, value)
+	rank.record_fn = func(who: Variant, stat: StringName, value: float) -> void: stats.record(StringName(str(who)), stat, value)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	_kill_feed = GSStatsEventFeed.new(stats)
 	_kill_feed.key_of = func(id: Variant) -> StringName: return _stat_key(int(id))
 	_kill_feed.extra = func() -> Dictionary: return {"mode": String(world.preset.id) if world != null and world.preset != null else ""}
@@ -636,7 +636,7 @@ func _start_workbench() -> void:
 	workbench.restart_round_fn = func(_args: Variant) -> GSResult:
 		world.start(tick)
 		return GSResult.success("Round restarted.")
-	workbench.permit_fn = func(actor: Variant, flag: String) -> bool:
+	workbench.permit_fn = func(actor: Variant, flag: String) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return admin_permit.is_valid() and actor is String and bool(admin_permit.call(actor, flag))
 	for set: GSProfileSet in HungryTuning.binder.profile_sets():
 		workbench.add_set(set, "Server settings: %s" % set.rel_path.trim_prefix("config_"))

@@ -272,7 +272,7 @@ func _hand_world_to_layers() -> void:
 
 
 func _build_mod_tools() -> void:
-	var world_fn := func() -> HungryWorld: return world
+	var world_fn := func() -> HungryWorld: return world  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 
 	mod_tools = GSModTools.new()
 	mod_tools.name = "ModTools"
@@ -281,9 +281,9 @@ func _build_mod_tools() -> void:
 	mod_tools.immunity_fn = func(id: StringName) -> int:
 		var session: GSClientSession = server.session_by_userid(String(id).to_int()) if String(id).is_valid_int() else null
 		return session.immunity if session != null else 0
-	mod_tools.position_fn = func(id: StringName) -> Variant:
+	mod_tools.position_fn = func(id: StringName) -> Variant:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return HungryModTools.position_of(world_fn, id)
-	mod_tools.teleport_fn = func(id: StringName, to: Variant) -> void:
+	mod_tools.teleport_fn = func(id: StringName, to: Variant) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		HungryModTools.teleport(world_fn, id, to)
 	# A monster's stand-off is its radius, not a person's arm's length: a moderator who
 	# goes to a big one lands inside it at 1.5.
@@ -306,7 +306,7 @@ func _build_mod_tools() -> void:
 	_watch_spawns(world)
 
 	mod_commands = GSModToolCommands.install(self, mod_tools, server)
-	mod_commands.alive_fn = func(id: StringName) -> bool:
+	mod_commands.alive_fn = func(id: StringName) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var monster := world.monster_for(String(id).to_int()) if world != null else null
 		return monster != null and monster.alive
 	mod_commands.items_fn = func() -> PackedStringArray:
@@ -428,7 +428,7 @@ func _build_maps() -> GSResult:
 				&"", "", float(state.get("seconds", -1.0)), MAP_BALLOT_TOPIC, data
 			))
 
-	maps.people_fn = func(voter: StringName) -> Dictionary:
+	maps.people_fn = func(voter: StringName) -> Dictionary:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session := server.session_by_userid(String(voter).to_int())
 
 		if session == null:

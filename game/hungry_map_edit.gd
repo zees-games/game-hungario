@@ -26,8 +26,8 @@ static func attach(host: Node, wb: GSGameWorkbench, world: HungryWorld, camera_f
 	mode.camera2d_fn = camera_fn
 	mode.map_id_fn = func() -> String: return String(world.preset.id) if world.preset != null else ""
 	mode.shown_fn = func() -> Array[Dictionary]: return shown(world)
-	mode.typing_fn = func() -> bool: return GSGameWorkbench.text_has_focus(host.get_viewport().gui_get_focus_owner())
-	mode.world_fn = func() -> Node: return world
+	mode.typing_fn = func() -> bool: return GSGameWorkbench.text_has_focus(host.get_viewport().gui_get_focus_owner())  # hot-script: menu editor or admin tool, driven by input. Per-tick work here: WRITE IT IN RUST.
+	mode.world_fn = func() -> Node: return world  # hot-script: menu editor or admin tool, driven by input. Per-tick work here: WRITE IT IN RUST.
 	host.add_child(mode)
 	var rt := wb.api.runtime as GSProfileRuntime
 	if rt != null:

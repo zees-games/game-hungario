@@ -246,7 +246,7 @@ func _build_match() -> GSResult:
 	rules.time_limit_sec = preset.time_limit_sec
 	# The win condition is mass, and gs-match cannot know what mass is. This is the
 	# whole of that bridge.
-	rules.mass_fn = func(key: String) -> float:
+	rules.mass_fn = func(key: String) -> float:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var monster := monster_for(int(key))
 		return monster.mass() if monster != null else 0.0
 

@@ -153,7 +153,7 @@ func _build_classes() -> void:
 	classes.catalogue = _trait_catalogue()
 	# Traits are picked before a round and change what a monster is; changing one mid-life would change its mass rules, which `apply_on_respawn` exists for. A life ends when you are eaten, so the next spawn is the boundary.
 	classes.rules = GSPlayerClassRules.standard()
-	classes.team_fn = func(key: String) -> StringName: return teams.team_of(key)
+	classes.team_fn = func(key: String) -> StringName: return teams.team_of(key)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	classes.alive_fn = _alive_of_key
 	add_child(classes)
 
