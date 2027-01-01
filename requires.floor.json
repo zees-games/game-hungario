@@ -1,11 +1,12 @@
 {
   "format": 1,
   "addons": {
-    "gs_bot": 62,
+    "gs_bot": 110,
     "gs_core": 68,
-    "gs_net": 33,
-    "gs_player_char": 99,
-    "gs_game": 94,
-    "gs_menu": 32
+    "gs_game": 106,
+    "gs_menu": 32,
+    "gs_net": 57,
+    "gs_player_char": 200,
+    "gs_sim": 1129
   }
 }
