@@ -349,7 +349,7 @@ static func voice_config() -> GSVoiceConfig:
 	config.jitter_ms = 60.0
 	config.jitter_max_ms = 400.0
 	config.proximity_range = NEAR_RANGE
-	config.max_bytes_per_second = 6144
+	config.max_bytes_per_second = 16384
 	return config
 
 
